@@ -1,0 +1,35 @@
+# Secretos
+.secrets/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
+*-release.properties
+local.properties
+.env
+.env*
+.dev.vars*
+admin-secret
+# Wrangler / Node
+.wrangler/
+node_modules/
+# Build
+build/
+.gradle/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+# Binarios grandes
+*.apk
+*.aab
+*.zip
+archive/
