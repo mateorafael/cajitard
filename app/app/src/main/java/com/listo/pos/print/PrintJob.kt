@@ -1,6 +1,6 @@
 package com.listo.pos.print
 
-/** Picks ESC/POS (58/80 mm receipts) vs ZPL (4" label printers such as Rongta RP425). */
+/** Picks ESC/POS (58/80 mm receipts) vs label dialect (RP425 / RLabel). */
 object PrintJob {
     const val LANG_ESC = "escpos"
     const val LANG_ZPL = "zpl"
@@ -9,6 +9,9 @@ object PrintJob {
 
     fun isLabelPrinter(name: String?): Boolean = LABEL.containsMatchIn(name.orEmpty())
 
+    fun preferBle(name: String?): Boolean =
+        isLabelPrinter(name) || name.orEmpty().contains("BLE", ignoreCase = true)
+
     fun lang(deviceName: String?, paperMm: Int, saved: String?): String {
         val s = saved?.lowercase()?.trim()
         if (s == LANG_ZPL || s == LANG_ESC) return s
@@ -16,6 +19,8 @@ object PrintJob {
         return LANG_ESC
     }
 
+    /** Label jobs: TSPL then ZPL so whichever firmware language is active can print. */
     fun encode(blocks: List<Block>, paperMm: Int, lang: String): ByteArray =
-        if (lang == LANG_ZPL) Zpl(paperMm).encode(blocks) else EscPos(paperMm).encode(blocks)
+        if (lang == LANG_ZPL) Tspl(paperMm).encode(blocks) + Zpl(paperMm).encode(blocks)
+        else EscPos(paperMm).encode(blocks)
 }

@@ -322,9 +322,9 @@ fun PrinterScreen(vm: AppVm) {
             }
             BubbleButton("🖨 " + t("test_print"), Modifier.fillMaxWidth().padding(top = 12.dp), enabled = addr != null) {
                 msg = t("printing")
-                scope.launch { msg = runCatching { withContext(vm.dbx) {
-                    val name = devices.firstOrNull { it.address == addr }?.name
-                    val jobLang = PrintJob.lang(name, paper, if (paper >= 100) PrintJob.LANG_ZPL else null)
+                scope.launch { msg = runCatching { withContext(Dispatchers.IO) {
+                    val name = g.settings.get("printer.name") ?: devices.firstOrNull { it.address == addr }?.name
+                    val jobLang = PrintJob.lang(name, paper, g.settings.get("printer.lang") ?: if (paper >= 100) PrintJob.LANG_ZPL else null)
                     val blocks = listOfNotNull<Block>(ReceiptLoader.logo(ctx, paper), Block.Text("CajitaRD", 1, true, true), Block.Text("Prueba de impresión / Test print", 1),
                         Block.Text("ñ á é í ó ú ¿ ¡ RD$", 1), Block.Rule, Block.Pair2("ITBIS 18%", "18.00"), Block.Qr("https://dgii.gov.do"), Block.Cut)
                     BluetoothSppTransport(ctx).send(addr!!, PrintJob.encode(blocks, paper, jobLang)) }; t("printed") }.getOrElse { t("print_failed") + ": " + it.message } }

@@ -29,8 +29,13 @@ class PrintTest {
 
     @Test fun zpl_job_is_a_label_not_escpos() {
         val blocks = listOf(Block.Text("CajitaRD", 1, true, true), Block.Pair2("ITBIS", "18.00"), Block.Qr("https://dgii.gov.do"), Block.Cut)
-        val zpl = String(PrintJob.encode(blocks, 108, PrintJob.LANG_ZPL), Charsets.UTF_8)
-        assertTrue(zpl.startsWith("^XA"))
+        assertTrue(PrintJob.preferBle("RP425"))
+        assertTrue(PrintJob.preferBle("Foo-BLE"))
+        assertFalse(PrintJob.preferBle("MTP-II"))
+        val zpl = String(PrintJob.encode(blocks, 108, PrintJob.LANG_ZPL), Charsets.ISO_8859_1)
+        assertTrue(zpl.contains("SIZE "))
+        assertTrue(zpl.contains("PRINT 1,1"))
+        assertTrue(zpl.contains("^XA"))
         assertTrue(zpl.contains("^XZ"))
         assertTrue(zpl.contains("CajitaRD"))
         assertTrue(zpl.contains("^BQ"))
