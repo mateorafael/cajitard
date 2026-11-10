@@ -57,6 +57,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             lang = withContext(Dispatchers.IO) { graph.settings.get("ui.lang") } ?: "es"
             g = graph
             reloadCatalog(); refreshSetup()
+            importPending(app)
             io { cash.currentOrOpen() }        // the cash session is automatic and invisible (fondo 0 unless set later)
             runCatching { EcfWorker.schedule(app) }
             if (wantRelay) relayStart()
@@ -213,6 +214,34 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     /** Units of [itemId] in the cart (for the tile badge). */
     fun countOf(itemId: String): Long = cart.filter { it.itemId == itemId }.sumOf { if (it.unit == "UND") it.qtyMilli / 1000 else 1L }
     fun itemById(id: String?): Item? = id?.let { k -> catalog.items.firstOrNull { it.id == k } }
+    // ---------- "Importar productos": catalog bundles (.zip with catalog.json + fotos) ----------
+    var importing by mutableStateOf(false); private set
+    private fun importMsg(r: com.listo.pos.data.CatalogImport.Result) =
+        t("import_done").format(r.added + r.updated, r.foldersTotal) + if (r.updated > 0 && r.added == 0) " " + t("import_no_dupes") else ""
+    /** Picks up bundles dropped (e.g. by adb) in Android/data/com.listo.pos/files/import/; each one is imported once and renamed. */
+    fun importPending(ctx: android.content.Context) = viewModelScope.launch {
+        val gr = g ?: return@launch
+        val dir = ctx.getExternalFilesDir("import") ?: return@launch
+        val zips = withContext(Dispatchers.IO) { dir.listFiles { f -> f.isFile && f.name.endsWith(".zip", true) }?.sortedBy { it.name }.orEmpty() }
+        for (z in zips) {
+            importing = true
+            val r = withContext(dbx) { runCatching { z.inputStream().use { com.listo.pos.data.CatalogImport.importZip(it, gr.db, gr.catalog, java.io.File(ctx.filesDir, "img")) } } }
+            withContext(Dispatchers.IO) { z.renameTo(java.io.File(dir, z.name + if (r.isSuccess) ".importado" else ".error")) }
+            toast = r.fold(::importMsg) { t("import_failed") }
+        }
+        importing = false
+        if (zips.isNotEmpty()) reloadCatalog()
+    }
+    /** "Importar productos" button: a .zip the user picks (Descargas, Drive, WhatsApp…). */
+    fun importUri(ctx: android.content.Context, uri: android.net.Uri) = viewModelScope.launch {
+        val gr = g ?: return@launch
+        importing = true
+        val r = withContext(dbx) { runCatching { ctx.contentResolver.openInputStream(uri)!!.use { com.listo.pos.data.CatalogImport.importZip(it, gr.db, gr.catalog, java.io.File(ctx.filesDir, "img")) } } }
+        importing = false
+        toast = r.fold(::importMsg) { t("import_failed") }
+        reloadCatalog()
+    }
+
     fun loadDemo() = io { catalog.loadDemo(); withContext(Dispatchers.Main) { reloadCatalog() } }
     fun addOpenAmount(amountMinor: Long, desc: String, tc: TaxClass) {
         cart = cart + CartLine(UuidV7.new(), null, desc, "UND", 1000, amountMinor, tc, rate(tc), isOpenAmount = true, priceIncludesTax = true) // typed amount = what the customer pays

@@ -49,7 +49,7 @@ data class Category(val id: String, val name: String, val nameEn: String?, val c
 data class Item(
     val id: String, val categoryId: String?, val name: String, val nameEn: String?, val kind: String, val unit: String,
     val priceMinor: Long, val priceIncludesTax: Boolean, val costMinor: Long?, val taxClass: TaxClass, val trackStock: Boolean, val sort: Int,
-    val image: String? = null, val art: String? = null,
+    val image: String? = null, val art: String? = null, val description: String? = null,
 ) { val isBulk get() = kind == "BULK"; val isService get() = kind == "SERVICE" }
 data class OptionGroup(val id: String, val name: String, val minSelect: Int, val maxSelect: Int, val options: List<OptionRow>)
 data class OptionRow(val id: String, val name: String, val deltaMinor: Long)
@@ -69,16 +69,16 @@ class CatalogRepo(private val db: Db) {
 
     private fun mapItem(r: Row) = Item(r.str("id")!!, r.str("category_id"), r.str("name")!!, r.str("name_en"), r.str("kind")!!, r.str("unit")!!,
         r.long("price_minor")!!, r.int("price_includes_tax") == 1, r.long("cost_minor"), TaxClass.valueOf(r.str("tax_class")!!),
-        r.int("track_stock") == 1, r.int("sort_order") ?: 0, r.str("image_path"), r.str("art"))
+        r.int("track_stock") == 1, r.int("sort_order") ?: 0, r.str("image_path"), r.str("art"), r.str("description"))
     fun items(categoryId: String? = null) = (if (categoryId == null) db.query("SELECT * FROM items WHERE is_active=1 ORDER BY sort_order, name")
         else db.query("SELECT * FROM items WHERE is_active=1 AND category_id=? ORDER BY sort_order, name", categoryId)).map(::mapItem)
     fun item(id: String) = db.one("SELECT * FROM items WHERE id=?", id)?.let(::mapItem)
     fun upsertItem(i: Item) = db.exec(
-        """INSERT INTO items(id,category_id,name,name_en,kind,unit,price_minor,price_includes_tax,cost_minor,tax_class,track_stock,sort_order,image_path,art,created_at,updated_at)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category_id=excluded.category_id,name=excluded.name,name_en=excluded.name_en,
+        """INSERT INTO items(id,category_id,name,name_en,kind,unit,price_minor,price_includes_tax,cost_minor,tax_class,track_stock,sort_order,image_path,art,description,created_at,updated_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category_id=excluded.category_id,name=excluded.name,name_en=excluded.name_en,
            kind=excluded.kind,unit=excluded.unit,price_minor=excluded.price_minor,price_includes_tax=excluded.price_includes_tax,cost_minor=excluded.cost_minor,
-           tax_class=excluded.tax_class,track_stock=excluded.track_stock,sort_order=excluded.sort_order,image_path=excluded.image_path,art=excluded.art,updated_at=excluded.updated_at""",
-        i.id, i.categoryId, i.name, i.nameEn, i.kind, i.unit, i.priceMinor, i.priceIncludesTax, i.costMinor, i.taxClass.name, i.trackStock, i.sort, i.image, i.art, Clock.iso(), Clock.iso())
+           tax_class=excluded.tax_class,track_stock=excluded.track_stock,sort_order=excluded.sort_order,image_path=excluded.image_path,art=excluded.art,description=excluded.description,updated_at=excluded.updated_at""",
+        i.id, i.categoryId, i.name, i.nameEn, i.kind, i.unit, i.priceMinor, i.priceIncludesTax, i.costMinor, i.taxClass.name, i.trackStock, i.sort, i.image, i.art, i.description, Clock.iso(), Clock.iso())
 
     /** First-run sample catalog (prices include 18% ITBIS). Idempotent: does nothing if any item exists. */
     fun loadDemo(): Int = db.tx {

@@ -87,8 +87,13 @@ fun CatalogScreen(vm: AppVm) {
     val t = vm.t; val cat = vm.catalog
     var deleting by remember { mutableStateOf<Item?>(null) }
     val folderName = cat.categories.associate { it.id to it.name }
+    val ctx = LocalContext.current
+    val importPick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importUri(ctx, uri) }
     Column(Modifier.fillMaxSize().background(C.Bg)) {
-        BackBar(t("catalog"), t("back"), vm::back)
+        BackBar(t("catalog"), t("back"), vm::back) {
+            OutlineBubble(if (vm.importing) t("importing") else t("import_products"), icon = Icons.Rounded.FileDownload) {
+                if (!vm.importing) importPick.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+        }
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Para(t("catalog_help"), C.Muted) }
             if (cat.items.isEmpty()) item { Para(t("catalog_empty")) }
@@ -124,7 +129,7 @@ fun EditItemScreen(vm: AppVm, id: String?, folder: String? = null) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val iid = remember { id ?: UuidV7.new() }
     var loaded by remember { mutableStateOf(id == null) }
-    var name by remember { mutableStateOf("") }; var nameEn by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }; var nameEn by remember { mutableStateOf("") }; var desc by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }; var cost by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("PRODUCT") }; var unit by remember { mutableStateOf("UND") }
     var tc by remember { mutableStateOf(TaxClass.ITBIS_STANDARD) }; var incl by remember { mutableStateOf(true) }
@@ -134,7 +139,7 @@ fun EditItemScreen(vm: AppVm, id: String?, folder: String? = null) {
     LaunchedEffect(id) {
         if (id != null) withContext(vm.dbx) { g.catalog.item(id) }.let { i ->
             i?.let { name = it.name; nameEn = it.nameEn.orEmpty(); price = Money.xml(it.priceMinor); cost = it.costMinor?.let(Money::xml).orEmpty()
-                kind = it.kind; unit = it.unit; tc = it.taxClass; incl = it.priceIncludesTax; track = it.trackStock; catId = it.categoryId; image = it.image; art = it.art }
+                kind = it.kind; unit = it.unit; tc = it.taxClass; incl = it.priceIncludesTax; track = it.trackStock; catId = it.categoryId; image = it.image; art = it.art; desc = it.description.orEmpty() }
             loaded = true }
     }
     val camUri = remember { runCatching { ImageStore.cameraUri(ctx) }.getOrNull() }
@@ -166,6 +171,7 @@ fun EditItemScreen(vm: AppVm, id: String?, folder: String? = null) {
                 Field(t("name"), name, { name = it }, big = true)
                 Field(t("price") + if (kind == "BULK") " / ${unit.lowercase()}" else " (RD$)", price, { price = it }, numeric = true, big = true,
                     error = if (price.isNotEmpty() && priceMinor == null) t("invalid_amount") else null)
+                Field(t("description_optional"), desc, { desc = it })
                 Section(t("folder_q"))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip(t("no_folder"), catId == null) { catId = null }
@@ -192,7 +198,7 @@ fun EditItemScreen(vm: AppVm, id: String?, folder: String? = null) {
                 } }
                 Spacer(Modifier.height(8.dp))
                 PayButton(t("save"), name.isNotBlank() && priceMinor != null) {
-                    val item = preview.copy(name = name.trim(), nameEn = nameEn.ifBlank { null }, priceMinor = priceMinor!!, costMinor = Money.parseMinor(cost))
+                    val item = preview.copy(name = name.trim(), nameEn = nameEn.ifBlank { null }, description = desc.trim().ifBlank { null }, priceMinor = priceMinor!!, costMinor = Money.parseMinor(cost))
                     vm.io { catalog.upsertItem(item) }; vm.reloadCatalog(); vm.back()   // option-group links are left untouched (hidden feature)
                 }
             }

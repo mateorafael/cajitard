@@ -1,0 +1,92 @@
+package com.listo.pos
+
+import android.app.Application
+import android.os.Looper
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.listo.pos.data.Category
+import com.listo.pos.data.CatalogImport
+import com.listo.pos.data.scalarLong
+import com.listo.pos.ui.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** "Importar productos": catalog bundle (.zip with catalog.json + fotos), safe to run twice, never touches sales. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w1024dp-h640dp-xhdpi")
+class CatalogImportTest {
+    @get:Rule val rule = createComposeRule()
+    private val out = "/workspace/listo-pos/screens"
+    private val real = File("/workspace/malanoche/malanocheno-catalogo.zip")
+    private val app get() = ApplicationProvider.getApplicationContext<Application>()
+    @org.junit.Before fun freshGraph() { Graph::class.java.getDeclaredField("g").apply { isAccessible = true }.set(null, null) }
+    private fun idle() { repeat(15) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }; rule.waitForIdle() }
+    private fun until(what: String, ok: () -> Boolean) { repeat(400) { if (ok()) return; shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }; fail("timeout: $what") }
+    @Composable private fun Router(v: AppVm) = ListoTheme { when (val s = v.screen) {
+        Screen.Pos -> PosScreen(v); Screen.Catalog -> CatalogScreen(v); is Screen.EditItem -> EditItemScreen(v, s.id, s.folder); else -> PosScreen(v) } }
+
+    private fun bundle(json: String, files: Map<String, ByteArray> = emptyMap()): ByteArray = ByteArrayOutputStream().also { bo ->
+        ZipOutputStream(bo).use { z -> z.putNextEntry(ZipEntry("catalog.json")); z.write(json.toByteArray()); z.closeEntry()
+            files.forEach { (n, b) -> z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() } } }.toByteArray()
+
+    @Test fun twice_no_duplicates_reuses_folder_by_name_and_keeps_sales() {
+        val g = Graph.get(app); g.catalog.loadDemo()
+        g.catalog.upsertCategory(Category("mine", "bebidas frías", null, null, 9))
+        val json = """{"format":"cajitard-catalog","folders":[{"key":"b","name":"Bebidas Frías","art":"drinks"},{"key":"n","name":"Nuevos"}],
+            "products":[{"sku":"X-1","name":"Jugo","folder":"b","priceMinor":11800,"priceIncludesTax":true,"photo":"fotos/a.jpg","description":"Natural"},
+                        {"sku":"X-2","name":"Té","folder":"n","priceMinor":5000}]}"""
+        val img = File(app.filesDir, "img")
+        val r1 = CatalogImport.importZip(bundle(json, mapOf("fotos/a.jpg" to byteArrayOf(1, 2, 3))).inputStream(), g.db, g.catalog, img)
+        assertEquals(2, r1.added); assertEquals(1, r1.foldersNew); assertEquals(1, r1.photos)
+        val r2 = CatalogImport.importZip(bundle(json, mapOf("fotos/a.jpg" to byteArrayOf(1, 2, 3))).inputStream(), g.db, g.catalog, img)
+        assertEquals(0, r2.added); assertEquals(2, r2.updated); assertEquals(0, r2.foldersNew)
+        assertEquals(8L, g.db.scalarLong("SELECT COUNT(*) FROM items"))
+        assertEquals(1L, g.db.scalarLong("SELECT COUNT(*) FROM categories WHERE name='Nuevos'"))
+        val jugo = g.catalog.items().first { it.name == "Jugo" }
+        assertEquals("mine", jugo.categoryId); assertEquals("Natural", jugo.description); assertTrue(File(jugo.image!!).exists())
+        assertEquals(1, img.listFiles()!!.count { it.name.startsWith(jugo.id) })
+    }
+
+    @Test fun bad_bundle_changes_nothing() {
+        val g = Graph.get(app)
+        val json = """{"format":"cajitard-catalog","folders":[{"key":"b","name":"B"}],"products":[{"sku":"Y","name":"Y","folder":"b","priceMinor":1,"photo":"fotos/missing.jpg"}]}"""
+        assertThrows(CatalogImport.BadBundle::class.java) { CatalogImport.importZip(bundle(json).inputStream(), g.db, g.catalog, File(app.filesDir, "img")) }
+        assertEquals(0L, g.db.scalarLong("SELECT COUNT(*) FROM items")); assertEquals(0L, g.db.scalarLong("SELECT COUNT(*) FROM categories"))
+    }
+
+    /** The real Mala Noche No! bundle, dropped in the import folder like adb push does. */
+    @Test fun mala_noche_bundle_from_import_folder() {
+        org.junit.Assume.assumeTrue(real.exists())
+        val dir = app.getExternalFilesDir("import")!!.apply { mkdirs() }
+        real.copyTo(File(dir, real.name), overwrite = true)
+        val v = AppVm(app); until("import") { v.g != null && v.catalog.items.size == 40 && !v.importing }
+        val g = v.g!!
+        assertEquals(listOf("De la casa", "Clásicos", "Sangrías", "Martinis", "Tónicas", "Mojitos", "Frozen"), v.catalog.categories.map { it.name })
+        assertTrue(v.catalog.items.all { it.image != null && File(it.image!!).exists() && it.priceIncludesTax })
+        assertEquals(34, v.catalog.items.count { it.priceMinor == 35400L }); assertEquals(6, v.catalog.items.count { it.priceMinor == 41300L })
+        assertTrue(File(dir, real.name + ".importado").exists()); assertFalse(File(dir, real.name).exists())
+        assertEquals(40L, g.db.scalarLong("SELECT COUNT(DISTINCT sku) FROM items WHERE sku LIKE 'MNN-%'"))
+        rule.setContent { Router(v) }; idle()
+        rule.onRoot().captureRoboImage("$out/import-carpetas.png")
+        v.selectedCat = v.catalog.categories.first { it.name == "De la casa" }.id; idle()
+        rule.onRoot().captureRoboImage("$out/import-de-la-casa.png")
+        v.selectedCat = v.catalog.categories.first { it.name == "Frozen" }.id; idle()
+        rule.onRoot().captureRoboImage("$out/import-frozen.png")
+        v.go(Screen.EditItem(v.catalog.items.first { it.name == "GP Honey" }.id)); idle(); idle()
+        rule.onRoot().captureRoboImage("$out/import-editar.png")
+    }
+}
