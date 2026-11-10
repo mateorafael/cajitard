@@ -47,7 +47,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var globalDiscount by mutableStateOf<Discount?>(null)
     /** Propina legal 10% on every sale (setting "tip.enabled"; off unless the business turns it on). */
     var tipOn by mutableStateOf(false); private set
-    private val tipBp get() = if (tipOn) CartMath.TIP_BP else 0
+    /** Per-sale "Para llevar": this sale goes without propina. Resets to off (propina charged) with every new cart. */
+    var tipWaived by mutableStateOf(false); private set
+    fun waiveTip(waived: Boolean) { tipWaived = waived }
+    private val tipBp get() = if (tipOn && !tipWaived) CartMath.TIP_BP else 0
     val totals by derivedStateOf { CartMath.totals(cart, globalDiscount, tipBp) }
     fun setTip(on: Boolean) { tipOn = on; io { settings.set("tip.enabled", if (on) "1" else "0") } }
     var setup by mutableStateOf<SetupStatus?>(null); private set
@@ -253,7 +256,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     }
     fun setQty(key: String, qtyMilli: Long) { cart = if (qtyMilli <= 0) cart.filterNot { it.key == key } else cart.map { if (it.key == key) it.copy(qtyMilli = qtyMilli) else it } }
     fun setLineDiscount(key: String, d: Discount?) { cart = cart.map { if (it.key == key) it.copy(discount = d) else it } }
-    fun clearCart() { cart = emptyList(); globalDiscount = null; checkoutKey = UuidV7.new() }
+    fun clearCart() { cart = emptyList(); globalDiscount = null; tipWaived = false; checkoutKey = UuidV7.new() }
 
     // ---------- correction window (hold before sending to the DGII) ----------
     /** Sale being corrected with "Editar": checkout replaces it. */
@@ -266,6 +269,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val lines = EditCart.fromLines(sales.lines(saleId))
         withContext(Dispatchers.Main) {
             clearCart(); cart = lines
+            tipWaived = tipOn && (s.long("tip_minor") ?: 0L) == 0L   // keep the original sale's "para llevar" choice
             replacing = Replacing(saleId, q?.str("encf") ?: Money.formatRd((s.long("total_minor") ?: 0) + (s.long("tip_minor") ?: 0)), s.str("buyer_rnc"), s.str("buyer_name"))
             home()
         }

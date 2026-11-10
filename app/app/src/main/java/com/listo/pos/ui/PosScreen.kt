@@ -258,10 +258,21 @@ private fun CartPanel(vm: AppVm, modifier: Modifier, onEdit: (CartLine) -> Unit)
             Column(Modifier.fillMaxWidth().background(C.Paper).padding(16.dp)) {
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(bottom = 12.dp))
                 if (tot.chargeDiscountMinor > 0) Row { Text(t("discount"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ok); Text("-" + Money.formatRd(tot.chargeDiscountMinor), fontSize = 17.sp, color = C.Ok, style = PriceStyle) }
-                if (tot.tipMinor != 0L) Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.VolunteerActivism, null, tint = C.Warn, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
-                    Text(t("tip_line"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ink)
-                    Text("+" + Money.formatRd(tot.tipMinor), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
+                if (vm.tipOn && vm.cart.isNotEmpty()) Column(Modifier.padding(bottom = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.VolunteerActivism, null, tint = if (vm.tipWaived) C.Muted else C.Warn, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
+                        Text(t(if (vm.tipWaived) "tip_waived_line" else "tip_line"), Modifier.weight(1f), fontSize = 17.sp, color = if (vm.tipWaived) C.Muted else C.Ink)
+                        Text(if (vm.tipWaived) Money.formatRd(0) else "+" + Money.formatRd(tot.tipMinor), fontSize = 17.sp, color = if (vm.tipWaived) C.Muted else C.Ink, style = PriceStyle)
+                    }
+                    FilterChip(
+                        selected = vm.tipWaived,
+                        onClick = { vm.waiveTip(!vm.tipWaived) },
+                        label = { Text(t(if (vm.tipWaived) "tip_restore" else "tip_waive"), fontSize = 15.sp) },
+                        leadingIcon = { Icon(if (vm.tipWaived) Icons.Rounded.Replay else Icons.Rounded.TakeoutDining, null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = t("tip_waive_desc") },
+                    )
+                    if (vm.tipWaived) Text(t("tip_waived_hint"), fontSize = 13.sp, color = C.Muted)
+                }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(t("total"), Modifier.weight(1f), fontSize = 19.sp, color = C.Muted)
                     Text(Money.formatRd(tot.totalMinor), style = PriceStyle, fontSize = 30.sp, color = C.Ink)
