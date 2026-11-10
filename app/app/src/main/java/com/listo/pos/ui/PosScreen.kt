@@ -258,6 +258,12 @@ private fun CartPanel(vm: AppVm, modifier: Modifier, onEdit: (CartLine) -> Unit)
             Column(Modifier.fillMaxWidth().background(C.Paper).padding(16.dp)) {
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(bottom = 12.dp))
                 if (tot.chargeDiscountMinor > 0) Row { Text(t("discount"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ok); Text("-" + Money.formatRd(tot.chargeDiscountMinor), fontSize = 17.sp, color = C.Ok, style = PriceStyle) }
+                // Menu prices before ITBIS: show the 18% being added on top so RD$300 + RD$54 = RD$354 is clear.
+                val addedItbis = tot.lines.filter { !it.line.priceIncludesTax }.sumOf { it.itbisMinor }
+                if (tot.lines.any { !it.line.priceIncludesTax }) {
+                    Row { Text(t("cart_subtotal"), Modifier.weight(1f), fontSize = 17.sp, color = C.Muted); Text(Money.formatRd(tot.lines.sumOf { if (it.line.priceIncludesTax) it.chargeMinor else it.netMinor }), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
+                    Row(Modifier.padding(bottom = 2.dp)) { Text(t(if (tot.lines.all { it.line.priceIncludesTax || it.line.taxClass == TaxClass.ITBIS_STANDARD }) "cart_itbis_added" else "cart_itbis"), Modifier.weight(1f), fontSize = 17.sp, color = C.Muted); Text("+" + Money.formatRd(addedItbis), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
+                }
                 if (vm.tipOn && vm.cart.isNotEmpty()) Column(Modifier.padding(bottom = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.VolunteerActivism, null, tint = if (vm.tipWaived) C.Muted else C.Warn, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
@@ -312,7 +318,7 @@ private fun CartRow(vm: AppVm, lt: LineTotals, onEdit: (CartLine) -> Unit) {
             }
             Column(Modifier.weight(1f).padding(start = 12.dp).clickable { onEdit(l) }.semantics(mergeDescendants = true) {}) {
                 Text(l.description, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(Money.formatRd(lt.chargeMinor), style = PriceStyle, fontSize = 18.sp, color = C.Ink)
+                Text(Money.formatRd(if (l.priceIncludesTax) lt.chargeMinor else lt.netMinor), style = PriceStyle, fontSize = 18.sp, color = C.Ink)
                 if (lt.chargeDiscountMinor > 0) Text("-" + Money.formatRd(lt.chargeDiscountMinor), fontSize = 15.sp, color = C.Ok)
             }
             if (l.unit == "UND" && !l.isOpenAmount) {

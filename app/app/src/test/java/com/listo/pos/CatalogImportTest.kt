@@ -59,6 +59,12 @@ class CatalogImportTest {
         val jugo = g.catalog.items().first { it.name == "Jugo" }
         assertEquals("mine", jugo.categoryId); assertEquals("Natural", jugo.description); assertTrue(File(jugo.image!!).exists())
         assertEquals(1, img.listFiles()!!.count { it.name.startsWith(jugo.id) })
+        // re-import with a corrected price updates the existing product by SKU (no duplicate)
+        val fixed = json.replace("\"priceMinor\":11800,\"priceIncludesTax\":true", "\"priceMinor\":10000,\"priceIncludesTax\":false")
+        val r3 = CatalogImport.importZip(bundle(fixed, mapOf("fotos/a.jpg" to byteArrayOf(1, 2, 3))).inputStream(), g.db, g.catalog, img)
+        assertEquals(0, r3.added); assertEquals(2, r3.updated); assertEquals(8L, g.db.scalarLong("SELECT COUNT(*) FROM items"))
+        val jugo2 = g.catalog.items().first { it.name == "Jugo" }
+        assertEquals(jugo.id, jugo2.id); assertEquals(10000L, jugo2.priceMinor); assertFalse(jugo2.priceIncludesTax)
     }
 
     @Test fun bad_bundle_changes_nothing() {
@@ -78,8 +84,9 @@ class CatalogImportTest {
         assertEquals(listOf("De la casa", "Clásicos", "Sangrías", "Martinis", "Tónicas", "Mojitos", "Frozen", "Sin alcohol"), v.catalog.categories.map { it.name })
         assertEquals(setOf("Fresa Frozen", "Limonada Frozen", "Chinola Frozen", "Piña Frozen"),
             v.catalog.items.filter { it.categoryId == v.catalog.categories.first { c -> c.name == "Sin alcohol" }.id }.map { it.name }.toSet())
-        assertTrue(v.catalog.items.all { it.image != null && File(it.image!!).exists() && it.priceIncludesTax })
-        assertEquals(34, v.catalog.items.count { it.priceMinor == 35400L }); assertEquals(6, v.catalog.items.count { it.priceMinor == 41300L })
+        assertTrue(v.catalog.items.all { it.image != null && File(it.image!!).exists() && !it.priceIncludesTax })
+        // menu prices are before ITBIS; the 18% goes on top at checkout
+        assertEquals(34, v.catalog.items.count { it.priceMinor == 30000L }); assertEquals(6, v.catalog.items.count { it.priceMinor == 35000L })
         assertTrue(File(dir, real.name + ".importado").exists()); assertFalse(File(dir, real.name).exists())
         assertEquals(40L, g.db.scalarLong("SELECT COUNT(DISTINCT sku) FROM items WHERE sku LIKE 'MNN-%'"))
         rule.setContent { Router(v) }; idle()
@@ -104,9 +111,11 @@ class CatalogImportTest {
         // para llevar: this one sale goes without propina, the next one charges it again
         v.home(); v.selectedCat = v.catalog.categories.first { it.name == "De la casa" }.id
         v.addItem(v.catalog.items.first { it.name == "GP Honey" }); idle()
-        assertEquals(3000L, v.totals.tipMinor)
+        assertEquals(30000L, v.totals.taxableMinor); assertEquals(5400L, v.totals.itbisMinor); assertEquals(3000L, v.totals.tipMinor); assertEquals(38400L, v.totals.totalMinor)
+        rule.onNodeWithText("Subtotal (sin ITBIS)", useUnmergedTree = true).assertExists(); rule.onNodeWithText("+RD$54.00", useUnmergedTree = true).assertExists()
+        rule.onRoot().captureRoboImage("$out/precio-sin-itbis-1-trago.png")
         v.waiveTip(true); idle()
-        assertEquals(0L, v.totals.tipMinor); assertEquals(35400L, v.totals.totalMinor)
+        assertEquals(0L, v.totals.tipMinor); assertEquals(35400L, v.totals.totalMinor); assertEquals(5400L, v.totals.itbisMinor)
         rule.onNodeWithText("Sin propina (para llevar)", useUnmergedTree = true).assertExists()
         rule.onRoot().captureRoboImage("$out/propina-para-llevar.png")
         val t2 = v.totals

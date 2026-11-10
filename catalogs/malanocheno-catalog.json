@@ -1,498 +1,498 @@
 {
- "format": "cajitard-catalog",
- "version": 1,
- "source": "https://malanocheno.grok.me",
- "note": "Precios de la carta: RD$300 o RD$350 + 18% ITBIS; aquí guardados con ITBIS incluido (RD$354 / RD$413).",
- "folders": [
-  {
-   "key": "casa",
-   "name": "De la casa",
-   "nameEn": "House",
-   "art": "alcohol"
-  },
-  {
-   "key": "clasico",
-   "name": "Clásicos",
-   "nameEn": "Classics",
-   "art": "alcohol"
-  },
-  {
-   "key": "sangria",
-   "name": "Sangrías",
-   "nameEn": "Sangria",
-   "art": "alcohol"
-  },
-  {
-   "key": "martini",
-   "name": "Martinis",
-   "nameEn": "Martinis",
-   "art": "alcohol"
-  },
-  {
-   "key": "tonica",
-   "name": "Tónicas",
-   "nameEn": "Tonics",
-   "art": "alcohol"
-  },
-  {
-   "key": "mojito",
-   "name": "Mojitos",
-   "nameEn": "Mojitos",
-   "art": "alcohol"
-  },
-  {
-   "key": "frozen",
-   "name": "Frozen",
-   "nameEn": "Frozen",
-   "art": "frozen"
-  },
-  {
-   "key": "sin-alcohol",
-   "name": "Sin alcohol",
-   "nameEn": "Alcohol-free",
-   "art": "no_alcohol"
-  }
- ],
- "products": [
-  {
-   "sku": "MNN-gp-honey",
-   "name": "GP Honey",
-   "nameEn": "GP Honey",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/gp-honey.jpg",
-   "description": "Whisky con miel y jengibre, ribete de azúcar rosa, naranja y menta. (Miel · Jengibre · Naranja)"
-  },
-  {
-   "sku": "MNN-margarita-verde",
-   "name": "Margarita Verde 15",
-   "nameEn": "Margarita Verde 15",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/margarita-verde.jpg",
-   "description": "Mezcal, hierbas, chinola y un toque de habanero. También la llaman Duende Verde. (Mezcal · Hierbas · Chinola)"
-  },
-  {
-   "sku": "MNN-red-scarlet",
-   "name": "Red Scarlet",
-   "nameEn": "Red Scarlet",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/red-scarlet.jpg",
-   "description": "Mezcal y frutos del bosque, borde de sal negra, lima y frambuesa. (Ahumado · Frutos rojos · Sal negra)"
-  },
-  {
-   "sku": "MNN-paloma-fizz",
-   "name": "Paloma Fizz",
-   "nameEn": "Paloma Fizz",
-   "folder": "casa",
-   "priceMinor": 41300,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/paloma-fizz.jpg",
-   "description": "Toronja rosada y tequila, cerrada con cerveza y una rama de romero. (Toronja · Tequila · Romero)"
-  },
-  {
-   "sku": "MNN-la-mala-punch",
-   "name": "La Mala Punch",
-   "nameEn": "La Mala Punch",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/la-mala-punch.jpg",
-   "description": "El punch de la casa. Piña, ron y un rojo de granadina, con cherry. (Piña · Ron · Tropical)"
-  },
-  {
-   "sku": "MNN-pink-raspberry-cosmo",
-   "name": "Pink Raspberry Cosmo",
-   "nameEn": "Pink Raspberry Cosmo",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/pink-raspberry-cosmo.jpg",
-   "description": "Vodka y frambuesa, ribete de azúcar rosa y una rama de menta. (Frambuesa · Vodka · Menta)"
-  },
-  {
-   "sku": "MNN-mango-spice",
-   "name": "Mango Spice",
-   "nameEn": "Mango Spice",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/mango-spice.jpg",
-   "description": "Mango, chinola y canela, con romero. Dulce, especiado, tropical. (Mango · Canela · Romero)"
-  },
-  {
-   "sku": "MNN-raspberry-old-fashioned",
-   "name": "Raspberry Old Fashioned",
-   "nameEn": "Raspberry Old Fashioned",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/raspberry-old-fashioned.jpg",
-   "description": "Bourbon con frambuesa, mora y naranja. Corto, sobre hielo. (Bourbon · Frambuesa · Naranja)"
-  },
-  {
-   "sku": "MNN-echizo",
-   "name": "Echizo",
-   "nameEn": "Echizo",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/echizo.jpg",
-   "description": "Ron extra viejo, sake y chinola. Se corona con fresa, canela y anís. (Ron viejo · Chinola · Anís)"
-  },
-  {
-   "sku": "MNN-gp-tropical",
-   "name": "GP Tropical",
-   "nameEn": "GP Tropical",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/gp-tropical.jpg",
-   "description": "Ron blanco con melón, banana y melocotón. Lima, limón y cherry. (Melón · Banana · Melocotón)"
-  },
-  {
-   "sku": "MNN-tropic",
-   "name": "Tropic",
-   "nameEn": "Tropic",
-   "folder": "casa",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/tropic.jpg",
-   "description": "Dos capas: fresa y coco abajo, azul arriba. Menta, lima y fresa. (Fresa · Coco · Azul)"
-  },
-  {
-   "sku": "MNN-cosmopolitan",
-   "name": "Cosmopolitan",
-   "nameEn": "Cosmopolitan",
-   "folder": "clasico",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/cosmopolitan.jpg",
-   "description": "El clásico rosado, con cranberry y un twist de naranja. (Cranberry · Cítrico · Vodka)"
-  },
-  {
-   "sku": "MNN-sex-on-the-beach",
-   "name": "Sex on the Beach",
-   "nameEn": "Sex on the Beach",
-   "folder": "clasico",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/sex-on-the-beach.jpg",
-   "description": "Melocotón, naranja y piña, con un fondo de cranberry. (Melocotón · Naranja · Piña)"
-  },
-  {
-   "sku": "MNN-caipirinha",
-   "name": "Caipiriña",
-   "nameEn": "Caipiriña",
-   "folder": "clasico",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/caipirinha.jpg",
-   "description": "Cachaça, limón y azúcar. La de siempre, o con la fruta de temporada. (Cachaça · Limón · Caña)"
-  },
-  {
-   "sku": "MNN-margarita",
-   "name": "Margarita",
-   "nameEn": "Margarita",
-   "folder": "clasico",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/margarita.jpg",
-   "description": "Tequila, triple sec y borde de sal. También con la fruta de temporada. (Tequila · Cítrico · Sal)"
-  },
-  {
-   "sku": "MNN-blue-long-island",
-   "name": "Blue Long Island",
-   "nameEn": "Blue Long Island",
-   "folder": "clasico",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/blue-long-island.jpg",
-   "description": "El long island de la casa, cerrado en azul, con cuña de limón. (Cítrico · Azul · Largo)"
-  },
-  {
-   "sku": "MNN-muscle-mule",
-   "name": "Muscle Mule",
-   "nameEn": "Muscle Mule",
-   "folder": "clasico",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/muscle-mule.jpg",
-   "description": "Vodka y jengibre, largo y bien frío, con una rodaja de cítrico. (Jengibre · Vodka · Cítrico)"
-  },
-  {
-   "sku": "MNN-signature-sangria",
-   "name": "Signature Sangría",
-   "nameEn": "Signature Sangría",
-   "folder": "sangria",
-   "priceMinor": 41300,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/signature-sangria.jpg",
-   "description": "La sangría de la casa: cava, tequila y frambuesa, con cortezas de cítricos. (Cava · Frambuesa · Cítricos)"
-  },
-  {
-   "sku": "MNN-sangria-rosada",
-   "name": "Sangría Rosada",
-   "nameEn": "Sangría Rosada",
-   "folder": "sangria",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/sangria-rosada.jpg",
-   "description": "Vino rosado con frutos del bosque. Fresca y de color rosa. (Rosado · Frutos del bosque)"
-  },
-  {
-   "sku": "MNN-sangria-tinta",
-   "name": "Sangría Tinta",
-   "nameEn": "Sangría Tinta",
-   "folder": "sangria",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/sangria-tinta.jpg",
-   "description": "Vino tinto con manzana, uvas y cortezas. La más oscura de la carta. (Tinto · Manzana · Uva)"
-  },
-  {
-   "sku": "MNN-sangria-la-morena",
-   "name": "Sangría La Morena",
-   "nameEn": "Sangría La Morena",
-   "folder": "sangria",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/sangria-la-morena.jpg",
-   "description": "Tinto, uva y mamajuana, con macedonia. Oscura y especiada. (Tinto · Uva · Especias)"
-  },
-  {
-   "sku": "MNN-sangria-la-rubia",
-   "name": "Sangría La Rubia",
-   "nameEn": "Sangría La Rubia",
-   "folder": "sangria",
-   "priceMinor": 41300,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/sangria-la-rubia.jpg",
-   "description": "Sangría clara de chinola y lager, cargada de fruta. (Chinola · Lager · Fruta)"
-  },
-  {
-   "sku": "MNN-lichie-martini",
-   "name": "Lichie Martini",
-   "nameEn": "Lichie Martini",
-   "folder": "martini",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/lichie-martini.jpg",
-   "description": "Martini de lychee, pálido y perfumado, con dos lichis en el pincho. (Lychee · Floral · Seco)"
-  },
-  {
-   "sku": "MNN-raspberry-martini",
-   "name": "Raspberry Martini",
-   "nameEn": "Raspberry Martini",
-   "folder": "martini",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/raspberry-martini.jpg",
-   "description": "Martini de frambuesa, intenso y rojo, con tres frambuesas. (Frambuesa · Vodka)"
-  },
-  {
-   "sku": "MNN-royal-blue",
-   "name": "Royal Blue Martini",
-   "nameEn": "Royal Blue Martini",
-   "folder": "martini",
-   "priceMinor": 41300,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/royal-blue.jpg",
-   "description": "Azul eléctrico. Vodka, curaçao y arándano, con borde de azúcar. (Curaçao · Arándano · Vodka)"
-  },
-  {
-   "sku": "MNN-french-cosmos",
-   "name": "French Cosmos Martini",
-   "nameEn": "French Cosmos Martini",
-   "folder": "martini",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/french-cosmos.jpg",
-   "description": "Piña y frambuesa en copa. Rosa, frutal, con hoja de piña. (Piña · Frambuesa)"
-  },
-  {
-   "sku": "MNN-apple-martini",
-   "name": "Apple Martini",
-   "nameEn": "Apple Martini",
-   "folder": "martini",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/apple-martini.jpg",
-   "description": "Manzana verde, brillante y fresca, con su corteza. (Manzana · Vodka · Fresco)"
-  },
-  {
-   "sku": "MNN-expreso-martini",
-   "name": "Expreso Martini",
-   "nameEn": "Expreso Martini",
-   "folder": "martini",
-   "priceMinor": 41300,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/expreso-martini.jpg",
-   "description": "Café recién hecho y vodka, con crema arriba y tres granos. (Espresso · Vodka · Crema)"
-  },
-  {
-   "sku": "MNN-blackberry-tonic",
-   "name": "Blackberry Special Tonic",
-   "nameEn": "Blackberry Special Tonic",
-   "folder": "tonica",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/blackberry-tonic.jpg",
-   "description": "Ginebra, frutos del bosque y pepino, alargada con tónica. (Mora · Pepino · Tónica)"
-  },
-  {
-   "sku": "MNN-french-kisses",
-   "name": "French Kisses Tonic",
-   "nameEn": "French Kisses Tonic",
-   "folder": "tonica",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/french-kisses.jpg",
-   "description": "Ginebra con fresa, melocotón y canela, alargada con tónica. (Fresa · Melocotón · Canela)"
-  },
-  {
-   "sku": "MNN-blossom-tonic",
-   "name": "Blossom Tonic",
-   "nameEn": "Blossom Tonic",
-   "folder": "tonica",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/blossom-tonic.jpg",
-   "description": "Ginebra, fresa y naranja, con un dejo de mamajuana y canela. (Fresa · Naranja · Especias)"
-  },
-  {
-   "sku": "MNN-get-pula",
-   "name": "Get Pula Mojito",
-   "nameEn": "Get Pula Mojito",
-   "folder": "mojito",
-   "priceMinor": 41300,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/get-pula.jpg",
-   "description": "Mojito de chinola, fresa y mora, con miel de especias y menta. (Chinola · Fresa · Menta)"
-  },
-  {
-   "sku": "MNN-mojito",
-   "name": "Mojito",
-   "nameEn": "Mojito",
-   "folder": "mojito",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/mojito.jpg",
-   "description": "Menta, ron y limón. El clásico, o con la fruta de temporada. (Menta · Ron · Limón)"
-  },
-  {
-   "sku": "MNN-daikiri",
-   "name": "Daikiri",
-   "nameEn": "Daikiri",
-   "folder": "frozen",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/daikiri.jpg",
-   "description": "Frozen de ron y limón. El de siempre, o con la fruta del día. (Ron · Limón · Hielo)"
-  },
-  {
-   "sku": "MNN-electric-margarita",
-   "name": "Electric Margarita",
-   "nameEn": "Electric Margarita",
-   "folder": "frozen",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/electric-margarita.jpg",
-   "description": "Margarita frozen, azul brillante, con limón. (Tequila · Azul · Frozen)"
-  },
-  {
-   "sku": "MNN-pina-colada",
-   "name": "Piña Colada",
-   "nameEn": "Piña Colada",
-   "folder": "frozen",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/pina-colada.jpg",
-   "description": "Piña, coco y ron, frozen, con cereza. (Piña · Coco · Ron)"
-  },
-  {
-   "sku": "MNN-fresa-frozen",
-   "name": "Fresa Frozen",
-   "nameEn": "Fresa Frozen",
-   "folder": "sin-alcohol",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/fresa-frozen.jpg",
-   "description": "Granizado de fresa, sin alcohol. Se sirve con fresa y limón. (Fresa · Hielo · Sin alcohol)"
-  },
-  {
-   "sku": "MNN-limonada-frozen",
-   "name": "Limonada Frozen",
-   "nameEn": "Limonada Frozen",
-   "folder": "sin-alcohol",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/limonada-frozen.jpg",
-   "description": "Limonada frozen, ácida y bien fría. Sin alcohol. (Limón · Hielo · Sin alcohol)"
-  },
-  {
-   "sku": "MNN-chinola-frozen",
-   "name": "Chinola Frozen",
-   "nameEn": "Chinola Frozen",
-   "folder": "sin-alcohol",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/chinola-frozen.jpg",
-   "description": "Granizado de chinola — la maracuyá de aquí — sin alcohol. (Chinola · Maracuyá · Sin alcohol)"
-  },
-  {
-   "sku": "MNN-pina-frozen",
-   "name": "Piña Frozen",
-   "nameEn": "Piña Frozen",
-   "folder": "sin-alcohol",
-   "priceMinor": 35400,
-   "priceIncludesTax": true,
-   "taxClass": "ITBIS_STANDARD",
-   "photo": "fotos/pina-frozen.jpg",
-   "description": "Granizado de piña, sin alcohol. Frío, dulce y de fruta. (Piña · Hielo · Sin alcohol)"
-  }
- ]
+  "format": "cajitard-catalog",
+  "version": 1,
+  "source": "https://malanocheno.grok.me",
+  "note": "Precios de la carta: RD$300 o RD$350 + 18% ITBIS; aquí guardados con ITBIS incluido (RD$354 / RD$413).",
+  "folders": [
+    {
+      "key": "casa",
+      "name": "De la casa",
+      "nameEn": "House",
+      "art": "alcohol"
+    },
+    {
+      "key": "clasico",
+      "name": "Clásicos",
+      "nameEn": "Classics",
+      "art": "alcohol"
+    },
+    {
+      "key": "sangria",
+      "name": "Sangrías",
+      "nameEn": "Sangria",
+      "art": "alcohol"
+    },
+    {
+      "key": "martini",
+      "name": "Martinis",
+      "nameEn": "Martinis",
+      "art": "alcohol"
+    },
+    {
+      "key": "tonica",
+      "name": "Tónicas",
+      "nameEn": "Tonics",
+      "art": "alcohol"
+    },
+    {
+      "key": "mojito",
+      "name": "Mojitos",
+      "nameEn": "Mojitos",
+      "art": "alcohol"
+    },
+    {
+      "key": "frozen",
+      "name": "Frozen",
+      "nameEn": "Frozen",
+      "art": "frozen"
+    },
+    {
+      "key": "sin-alcohol",
+      "name": "Sin alcohol",
+      "nameEn": "Alcohol-free",
+      "art": "no_alcohol"
+    }
+  ],
+  "products": [
+    {
+      "sku": "MNN-gp-honey",
+      "name": "GP Honey",
+      "nameEn": "GP Honey",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/gp-honey.jpg",
+      "description": "Whisky con miel y jengibre, ribete de azúcar rosa, naranja y menta. (Miel · Jengibre · Naranja)"
+    },
+    {
+      "sku": "MNN-margarita-verde",
+      "name": "Margarita Verde 15",
+      "nameEn": "Margarita Verde 15",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/margarita-verde.jpg",
+      "description": "Mezcal, hierbas, chinola y un toque de habanero. También la llaman Duende Verde. (Mezcal · Hierbas · Chinola)"
+    },
+    {
+      "sku": "MNN-red-scarlet",
+      "name": "Red Scarlet",
+      "nameEn": "Red Scarlet",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/red-scarlet.jpg",
+      "description": "Mezcal y frutos del bosque, borde de sal negra, lima y frambuesa. (Ahumado · Frutos rojos · Sal negra)"
+    },
+    {
+      "sku": "MNN-paloma-fizz",
+      "name": "Paloma Fizz",
+      "nameEn": "Paloma Fizz",
+      "folder": "casa",
+      "priceMinor": 35000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/paloma-fizz.jpg",
+      "description": "Toronja rosada y tequila, cerrada con cerveza y una rama de romero. (Toronja · Tequila · Romero)"
+    },
+    {
+      "sku": "MNN-la-mala-punch",
+      "name": "La Mala Punch",
+      "nameEn": "La Mala Punch",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/la-mala-punch.jpg",
+      "description": "El punch de la casa. Piña, ron y un rojo de granadina, con cherry. (Piña · Ron · Tropical)"
+    },
+    {
+      "sku": "MNN-pink-raspberry-cosmo",
+      "name": "Pink Raspberry Cosmo",
+      "nameEn": "Pink Raspberry Cosmo",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/pink-raspberry-cosmo.jpg",
+      "description": "Vodka y frambuesa, ribete de azúcar rosa y una rama de menta. (Frambuesa · Vodka · Menta)"
+    },
+    {
+      "sku": "MNN-mango-spice",
+      "name": "Mango Spice",
+      "nameEn": "Mango Spice",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/mango-spice.jpg",
+      "description": "Mango, chinola y canela, con romero. Dulce, especiado, tropical. (Mango · Canela · Romero)"
+    },
+    {
+      "sku": "MNN-raspberry-old-fashioned",
+      "name": "Raspberry Old Fashioned",
+      "nameEn": "Raspberry Old Fashioned",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/raspberry-old-fashioned.jpg",
+      "description": "Bourbon con frambuesa, mora y naranja. Corto, sobre hielo. (Bourbon · Frambuesa · Naranja)"
+    },
+    {
+      "sku": "MNN-echizo",
+      "name": "Echizo",
+      "nameEn": "Echizo",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/echizo.jpg",
+      "description": "Ron extra viejo, sake y chinola. Se corona con fresa, canela y anís. (Ron viejo · Chinola · Anís)"
+    },
+    {
+      "sku": "MNN-gp-tropical",
+      "name": "GP Tropical",
+      "nameEn": "GP Tropical",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/gp-tropical.jpg",
+      "description": "Ron blanco con melón, banana y melocotón. Lima, limón y cherry. (Melón · Banana · Melocotón)"
+    },
+    {
+      "sku": "MNN-tropic",
+      "name": "Tropic",
+      "nameEn": "Tropic",
+      "folder": "casa",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/tropic.jpg",
+      "description": "Dos capas: fresa y coco abajo, azul arriba. Menta, lima y fresa. (Fresa · Coco · Azul)"
+    },
+    {
+      "sku": "MNN-cosmopolitan",
+      "name": "Cosmopolitan",
+      "nameEn": "Cosmopolitan",
+      "folder": "clasico",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/cosmopolitan.jpg",
+      "description": "El clásico rosado, con cranberry y un twist de naranja. (Cranberry · Cítrico · Vodka)"
+    },
+    {
+      "sku": "MNN-sex-on-the-beach",
+      "name": "Sex on the Beach",
+      "nameEn": "Sex on the Beach",
+      "folder": "clasico",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/sex-on-the-beach.jpg",
+      "description": "Melocotón, naranja y piña, con un fondo de cranberry. (Melocotón · Naranja · Piña)"
+    },
+    {
+      "sku": "MNN-caipirinha",
+      "name": "Caipiriña",
+      "nameEn": "Caipiriña",
+      "folder": "clasico",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/caipirinha.jpg",
+      "description": "Cachaça, limón y azúcar. La de siempre, o con la fruta de temporada. (Cachaça · Limón · Caña)"
+    },
+    {
+      "sku": "MNN-margarita",
+      "name": "Margarita",
+      "nameEn": "Margarita",
+      "folder": "clasico",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/margarita.jpg",
+      "description": "Tequila, triple sec y borde de sal. También con la fruta de temporada. (Tequila · Cítrico · Sal)"
+    },
+    {
+      "sku": "MNN-blue-long-island",
+      "name": "Blue Long Island",
+      "nameEn": "Blue Long Island",
+      "folder": "clasico",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/blue-long-island.jpg",
+      "description": "El long island de la casa, cerrado en azul, con cuña de limón. (Cítrico · Azul · Largo)"
+    },
+    {
+      "sku": "MNN-muscle-mule",
+      "name": "Muscle Mule",
+      "nameEn": "Muscle Mule",
+      "folder": "clasico",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/muscle-mule.jpg",
+      "description": "Vodka y jengibre, largo y bien frío, con una rodaja de cítrico. (Jengibre · Vodka · Cítrico)"
+    },
+    {
+      "sku": "MNN-signature-sangria",
+      "name": "Signature Sangría",
+      "nameEn": "Signature Sangría",
+      "folder": "sangria",
+      "priceMinor": 35000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/signature-sangria.jpg",
+      "description": "La sangría de la casa: cava, tequila y frambuesa, con cortezas de cítricos. (Cava · Frambuesa · Cítricos)"
+    },
+    {
+      "sku": "MNN-sangria-rosada",
+      "name": "Sangría Rosada",
+      "nameEn": "Sangría Rosada",
+      "folder": "sangria",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/sangria-rosada.jpg",
+      "description": "Vino rosado con frutos del bosque. Fresca y de color rosa. (Rosado · Frutos del bosque)"
+    },
+    {
+      "sku": "MNN-sangria-tinta",
+      "name": "Sangría Tinta",
+      "nameEn": "Sangría Tinta",
+      "folder": "sangria",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/sangria-tinta.jpg",
+      "description": "Vino tinto con manzana, uvas y cortezas. La más oscura de la carta. (Tinto · Manzana · Uva)"
+    },
+    {
+      "sku": "MNN-sangria-la-morena",
+      "name": "Sangría La Morena",
+      "nameEn": "Sangría La Morena",
+      "folder": "sangria",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/sangria-la-morena.jpg",
+      "description": "Tinto, uva y mamajuana, con macedonia. Oscura y especiada. (Tinto · Uva · Especias)"
+    },
+    {
+      "sku": "MNN-sangria-la-rubia",
+      "name": "Sangría La Rubia",
+      "nameEn": "Sangría La Rubia",
+      "folder": "sangria",
+      "priceMinor": 35000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/sangria-la-rubia.jpg",
+      "description": "Sangría clara de chinola y lager, cargada de fruta. (Chinola · Lager · Fruta)"
+    },
+    {
+      "sku": "MNN-lichie-martini",
+      "name": "Lichie Martini",
+      "nameEn": "Lichie Martini",
+      "folder": "martini",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/lichie-martini.jpg",
+      "description": "Martini de lychee, pálido y perfumado, con dos lichis en el pincho. (Lychee · Floral · Seco)"
+    },
+    {
+      "sku": "MNN-raspberry-martini",
+      "name": "Raspberry Martini",
+      "nameEn": "Raspberry Martini",
+      "folder": "martini",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/raspberry-martini.jpg",
+      "description": "Martini de frambuesa, intenso y rojo, con tres frambuesas. (Frambuesa · Vodka)"
+    },
+    {
+      "sku": "MNN-royal-blue",
+      "name": "Royal Blue Martini",
+      "nameEn": "Royal Blue Martini",
+      "folder": "martini",
+      "priceMinor": 35000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/royal-blue.jpg",
+      "description": "Azul eléctrico. Vodka, curaçao y arándano, con borde de azúcar. (Curaçao · Arándano · Vodka)"
+    },
+    {
+      "sku": "MNN-french-cosmos",
+      "name": "French Cosmos Martini",
+      "nameEn": "French Cosmos Martini",
+      "folder": "martini",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/french-cosmos.jpg",
+      "description": "Piña y frambuesa en copa. Rosa, frutal, con hoja de piña. (Piña · Frambuesa)"
+    },
+    {
+      "sku": "MNN-apple-martini",
+      "name": "Apple Martini",
+      "nameEn": "Apple Martini",
+      "folder": "martini",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/apple-martini.jpg",
+      "description": "Manzana verde, brillante y fresca, con su corteza. (Manzana · Vodka · Fresco)"
+    },
+    {
+      "sku": "MNN-expreso-martini",
+      "name": "Expreso Martini",
+      "nameEn": "Expreso Martini",
+      "folder": "martini",
+      "priceMinor": 35000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/expreso-martini.jpg",
+      "description": "Café recién hecho y vodka, con crema arriba y tres granos. (Espresso · Vodka · Crema)"
+    },
+    {
+      "sku": "MNN-blackberry-tonic",
+      "name": "Blackberry Special Tonic",
+      "nameEn": "Blackberry Special Tonic",
+      "folder": "tonica",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/blackberry-tonic.jpg",
+      "description": "Ginebra, frutos del bosque y pepino, alargada con tónica. (Mora · Pepino · Tónica)"
+    },
+    {
+      "sku": "MNN-french-kisses",
+      "name": "French Kisses Tonic",
+      "nameEn": "French Kisses Tonic",
+      "folder": "tonica",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/french-kisses.jpg",
+      "description": "Ginebra con fresa, melocotón y canela, alargada con tónica. (Fresa · Melocotón · Canela)"
+    },
+    {
+      "sku": "MNN-blossom-tonic",
+      "name": "Blossom Tonic",
+      "nameEn": "Blossom Tonic",
+      "folder": "tonica",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/blossom-tonic.jpg",
+      "description": "Ginebra, fresa y naranja, con un dejo de mamajuana y canela. (Fresa · Naranja · Especias)"
+    },
+    {
+      "sku": "MNN-get-pula",
+      "name": "Get Pula Mojito",
+      "nameEn": "Get Pula Mojito",
+      "folder": "mojito",
+      "priceMinor": 35000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/get-pula.jpg",
+      "description": "Mojito de chinola, fresa y mora, con miel de especias y menta. (Chinola · Fresa · Menta)"
+    },
+    {
+      "sku": "MNN-mojito",
+      "name": "Mojito",
+      "nameEn": "Mojito",
+      "folder": "mojito",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/mojito.jpg",
+      "description": "Menta, ron y limón. El clásico, o con la fruta de temporada. (Menta · Ron · Limón)"
+    },
+    {
+      "sku": "MNN-daikiri",
+      "name": "Daikiri",
+      "nameEn": "Daikiri",
+      "folder": "frozen",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/daikiri.jpg",
+      "description": "Frozen de ron y limón. El de siempre, o con la fruta del día. (Ron · Limón · Hielo)"
+    },
+    {
+      "sku": "MNN-electric-margarita",
+      "name": "Electric Margarita",
+      "nameEn": "Electric Margarita",
+      "folder": "frozen",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/electric-margarita.jpg",
+      "description": "Margarita frozen, azul brillante, con limón. (Tequila · Azul · Frozen)"
+    },
+    {
+      "sku": "MNN-pina-colada",
+      "name": "Piña Colada",
+      "nameEn": "Piña Colada",
+      "folder": "frozen",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/pina-colada.jpg",
+      "description": "Piña, coco y ron, frozen, con cereza. (Piña · Coco · Ron)"
+    },
+    {
+      "sku": "MNN-fresa-frozen",
+      "name": "Fresa Frozen",
+      "nameEn": "Fresa Frozen",
+      "folder": "sin-alcohol",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/fresa-frozen.jpg",
+      "description": "Granizado de fresa, sin alcohol. Se sirve con fresa y limón. (Fresa · Hielo · Sin alcohol)"
+    },
+    {
+      "sku": "MNN-limonada-frozen",
+      "name": "Limonada Frozen",
+      "nameEn": "Limonada Frozen",
+      "folder": "sin-alcohol",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/limonada-frozen.jpg",
+      "description": "Limonada frozen, ácida y bien fría. Sin alcohol. (Limón · Hielo · Sin alcohol)"
+    },
+    {
+      "sku": "MNN-chinola-frozen",
+      "name": "Chinola Frozen",
+      "nameEn": "Chinola Frozen",
+      "folder": "sin-alcohol",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/chinola-frozen.jpg",
+      "description": "Granizado de chinola — la maracuyá de aquí — sin alcohol. (Chinola · Maracuyá · Sin alcohol)"
+    },
+    {
+      "sku": "MNN-pina-frozen",
+      "name": "Piña Frozen",
+      "nameEn": "Piña Frozen",
+      "folder": "sin-alcohol",
+      "priceMinor": 30000,
+      "priceIncludesTax": false,
+      "taxClass": "ITBIS_STANDARD",
+      "photo": "fotos/pina-frozen.jpg",
+      "description": "Granizado de piña, sin alcohol. Frío, dulce y de fruta. (Piña · Hielo · Sin alcohol)"
+    }
+  ]
 }
