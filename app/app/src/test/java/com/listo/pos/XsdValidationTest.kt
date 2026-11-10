@@ -83,6 +83,44 @@ class XsdValidationTest {
         assertTrue(rows[1].str("xml_signed")!!.contains("<IndicadorNotaCredito>0</IndicadorNotaCredito>"))
     }
 
+    /** Bar with propina legal 10%: items carry TipoImpuesto 001, Totales MontoImpuestoAdicional + ImpuestosAdicionales, MontoTotal includes it. */
+    private fun sellBar(key: String, rnc: String? = null, name: String? = null): String {
+        val ls = listOf(
+            CartLine("a", null, "GP Honey", qtyMilli = 2000, unitPriceMinor = 35400, taxClass = TaxClass.ITBIS_STANDARD, taxBp = 1800, priceIncludesTax = true),
+            CartLine("b", null, "Expreso Martini", qtyMilli = 1000, unitPriceMinor = 41300, taxClass = TaxClass.ITBIS_STANDARD, taxBp = 1800, priceIncludesTax = true))
+        val t = CartMath.totals(ls, null, CartMath.TIP_BP)
+        assertEquals(9500L, t.tipMinor); assertEquals(35400L * 2 + 41300 + 9500, t.totalMinor)
+        return sales.checkout(CheckoutRequest(key, t, listOf(PaymentIn("CASH", t.totalMinor)), rnc, name, null))
+    }
+
+    @Test fun propina_e32_rfce_e31_e34_are_xsd_valid() {
+        setup(); sellBar("p1")
+        assertEquals(1, proc.prepareAll())
+        val q = db.one("SELECT * FROM e_cf_queue")!!
+        assertEquals(q.str("last_error"), "SIGNED", q.str("state"))
+        val x = q.str("xml_signed")!!
+        assertValid("e32.xsd", x, "E32-propina.xml"); assertValid("rfce32.xsd", q.str("rfce_signed")!!, "RFCE32-propina.xml")
+        assertTrue(x.contains("<MontoGravadoTotal>950.00</MontoGravadoTotal>")); assertTrue(x.contains("<TotalITBIS>171.00</TotalITBIS>"))
+        assertTrue(x.contains("<MontoImpuestoAdicional>95.00</MontoImpuestoAdicional><ImpuestosAdicionales><ImpuestoAdicional><TipoImpuesto>001</TipoImpuesto><TasaImpuestoAdicional>10.00</TasaImpuestoAdicional><OtrosImpuestosAdicionales>95.00</OtrosImpuestosAdicionales></ImpuestoAdicional></ImpuestosAdicionales><MontoTotal>1216.00</MontoTotal>"))
+        assertEquals(2, Regex("<TablaImpuestoAdicional><ImpuestoAdicional><TipoImpuesto>001</TipoImpuesto></ImpuestoAdicional></TablaImpuestoAdicional><MontoItem>").findAll(x).count())
+        assertTrue(q.str("rfce_signed")!!.contains("<MontoImpuestoAdicional>95.00</MontoImpuestoAdicional>"))
+        assertTrue(q.str("qr_url")!!.contains("montototal=1216.00"))
+        // Crédito fiscal + its devolución (nota de crédito) also carry the propina
+        val s = sellBar("p2", "131000002", "ACME Dominicana SRL"); sales.refund(s, "CASH", "dev-p2")
+        assertEquals(2, proc.prepareAll())
+        val rows = db.query("SELECT * FROM e_cf_queue ORDER BY created_at").drop(1)
+        rows.forEach { assertEquals(it.str("last_error"), "SIGNED", it.str("state")) }
+        assertValid("e31.xsd", rows[0].str("xml_signed")!!, "E31-propina.xml")
+        assertValid("e34.xsd", rows[1].str("xml_signed")!!, "E34-propina.xml")
+        assertTrue(rows[1].str("xml_signed")!!.contains("<OtrosImpuestosAdicionales>95.00</OtrosImpuestosAdicionales></ImpuestoAdicional></ImpuestosAdicionales><MontoTotal>1216.00</MontoTotal>"))
+        assertTrue(rows[1].str("xml_signed")!!.contains("<CodigoModificacion>1</CodigoModificacion>"))
+    }
+
+    @Test fun no_propina_means_no_impuesto_adicional() {
+        setup(); sell("k1"); proc.prepareAll()
+        assertFalse(db.one("SELECT xml_signed FROM e_cf_queue")!!.str("xml_signed")!!.contains("ImpuestoAdicional"))
+    }
+
     @Test fun e33_signed_is_xsd_valid() {
         setup(); val s = sell("k1", "131000002", "ACME Dominicana SRL")
         val sale = db.one("SELECT * FROM sales WHERE id=?", s)!!

@@ -24,6 +24,8 @@ data class ReportStats(
     val totalMinor: Long, val prevTotalMinor: Long, val prevTickets: Long,
     val grain: Grain, val series: List<Bucket>, val hours: List<Long>,  // hours: 24 local-hour totals
     val byCategory: List<Pair<String, Long>>, val top: List<TopProduct>,
+    /** Propina legal collected (after returns). Not part of totalMinor: it belongs to the staff, not to sales. */
+    val tipMinor: Long = 0,
 ) {
     val isEmpty get() = base.tickets == 0L && totalMinor == 0L && base.refundsMinor == 0L
     /** % change vs previous period; null when there's nothing to compare with. */
@@ -51,7 +53,7 @@ class ReportRepo(private val db: Db) {
         val s = db.one("""SELECT COALESCE(SUM(CASE WHEN kind='SALE' THEN subtotal_minor END),0) g, COALESCE(SUM(CASE WHEN kind='SALE' THEN discount_minor END),0) d,
                  COALESCE(SUM(CASE WHEN kind='REFUND' THEN taxable_minor+exempt_minor END),0) r, COALESCE(SUM(taxable_minor+exempt_minor),0) n,
                  COALESCE(SUM(itbis_minor),0) i, COALESCE(SUM(CASE WHEN kind='SALE' THEN 1 END),0) c, COALESCE(SUM(CASE WHEN kind='SALE' THEN total_minor END),0) tot,
-                 COALESCE(SUM(total_minor),0) paid, SUM(cogs_minor) cogs FROM sales s WHERE $inRange""", fromUtc, toUtc)!!
+                 COALESCE(SUM(total_minor),0) paid, SUM(cogs_minor) cogs, COALESCE(SUM(tip_minor),0) tip FROM sales s WHERE $inRange""", fromUtc, toUtc)!!
         val prev = db.one("SELECT COALESCE(SUM(total_minor),0) paid, COALESCE(SUM(CASE WHEN kind='SALE' THEN 1 END),0) c FROM sales s WHERE $inRange", prevFromUtc, prevToUtc)!!
         val tickets = s.long("c")!!
         val mix = db.query("SELECT p.method, SUM(p.amount_minor) a FROM payments p JOIN sales s ON s.id=p.sale_id WHERE $inRange GROUP BY p.method ORDER BY a DESC", fromUtc, toUtc)
@@ -60,7 +62,7 @@ class ReportRepo(private val db: Db) {
         val base = MonthStats(label, s.long("g")!!, s.long("d")!!, s.long("r")!!, s.long("n")!!, s.long("i")!!, tickets,
             if (tickets == 0L) 0 else Money.divRound(s.long("tot")!!, tickets), s.long("cogs"), mix, top.map { Triple(it.name, it.qtyMilli, it.netMinor) })
         return ReportStats(label, fromUtc, toUtc, base, s.long("paid")!!, prev.long("paid")!!, prev.long("c")!!, grain,
-            series(fromUtc, toUtc, grain), hours(fromUtc, toUtc), byCategory(fromUtc, toUtc), top)
+            series(fromUtc, toUtc, grain), hours(fromUtc, toUtc), byCategory(fromUtc, toUtc), top, s.long("tip")!!)
     }
 
     fun topProducts(fromUtc: String, toUtc: String, limit: Int): List<TopProduct> =

@@ -79,13 +79,13 @@ object Art {
     val emojis = listOf("🍗", "🥤", "🍺", "🧃", "🥚", "🧀", "🍅", "🥑", "🍫", "🧴", "🧼", "💊")
     fun categoryIcon(art: String?): ImageVector = when (art) {
         "drinks" -> Icons.Rounded.LocalCafe; "food" -> Icons.Rounded.LunchDining; "grocery" -> Icons.Rounded.ShoppingBasket
-        "alcohol" -> Icons.Rounded.LocalBar; "frozen" -> Icons.Rounded.AcUnit; "sweets" -> Icons.Rounded.Cake; "bakery" -> Icons.Rounded.BakeryDining
+        "alcohol" -> Icons.Rounded.LocalBar; "frozen" -> Icons.Rounded.AcUnit; "no_alcohol" -> Icons.Rounded.NoDrinks; "sweets" -> Icons.Rounded.Cake; "bakery" -> Icons.Rounded.BakeryDining
         "cleaning" -> Icons.Rounded.CleaningServices; "beauty" -> Icons.Rounded.Spa; "medicine" -> Icons.Rounded.MedicalServices
         "hardware" -> Icons.Rounded.Build; "clothes" -> Icons.Rounded.Checkroom; "phone" -> Icons.Rounded.PhoneAndroid; "pets" -> Icons.Rounded.Pets
         else -> Icons.Rounded.Folder
     }
     /** Icons offered when creating a tipo de producto (folder). */
-    val folderArts = listOf("folder", "drinks", "food", "grocery", "alcohol", "frozen", "sweets", "bakery", "cleaning", "beauty", "medicine", "hardware", "clothes", "phone", "pets")
+    val folderArts = listOf("folder", "drinks", "food", "grocery", "alcohol", "no_alcohol", "frozen", "sweets", "bakery", "cleaning", "beauty", "medicine", "hardware", "clothes", "phone", "pets")
     fun tint(seed: String): List<Color> {
         val pal = listOf(Color(0xFF14918A) to Color(0xFF0B524C), Color(0xFF5B7CFA) to Color(0xFF3046B8), Color(0xFFF59E0B) to Color(0xFFC2570C),
             Color(0xFFA78BFA) to Color(0xFF6D28D9), Color(0xFFF472B6) to Color(0xFFBE185D), Color(0xFF34D399) to Color(0xFF047857))

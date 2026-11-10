@@ -11,6 +11,8 @@ data class ReceiptData(
     val payments: List<Pair<String, Long>>, val change: Long,
     val qrUrl: String?, val securityCode: String?, val signedAt: String?, val ecfState: String?, val contingency: Boolean,
     val footer: String?,
+    /** Propina legal 10% (0 = not charged). [total] already includes it. */
+    val tip: Long = 0,
 ) { data class Line(val qty: String, val desc: String, val amount: Long) }
 
 object ReceiptRenderer {
@@ -47,6 +49,7 @@ object ReceiptRenderer {
         o += Block.Pair2("Subtotal sin ITBIS", Money.format(d.subtotal))
         if (d.discount != 0L) o += Block.Pair2(if (es) "Descuento" else "Discount", "-" + Money.format(d.discount))
         o += Block.Pair2("ITBIS", Money.format(d.itbis))
+        if (d.tip != 0L) o += Block.Pair2(if (es) "Propina legal 10%" else "Service charge 10%", Money.format(d.tip))
         o += Block.Pair2("TOTAL", "RD$" + Money.format(d.total), bold = true)
         for ((m, a) in d.payments) o += Block.Pair2(m, Money.format(a))
         if (d.change > 0) o += Block.Pair2(if (es) "Cambio" else "Change", Money.format(d.change))

@@ -23,6 +23,8 @@ object Cuadre {
         val refunds: List<Refund> = emptyList(),
         val openedByUser: Boolean, val openedAt: String?, val sessionStartedBeforeToday: Boolean,
         val drawer: Drawer, val closed: Closed?,
+        /** Propina legal of the day (after returns) and the part paid in cash, which is already inside [Drawer.cashSales]. */
+        val tip: Long = 0, val tipCash: Long = 0,
     ) {
         val isClosed get() = closed != null
         val refundsTotal get() = refunds.sumOf { it.amount }
@@ -52,6 +54,8 @@ object Cuadre {
         val voided = entries.filter { it.str("entry_type") == "REFUND_CASH" && it.str("reason") == "anulada" }.sumOf { it.long("amount_minor") ?: 0 }
         return Drawer(sum("OPENING_FLOAT"), sum("SALE_CASH") + voided, -(sum("REFUND_CASH") - voided), sum("PAY_IN") + sum("PAY_OUT") + sum("SAFE_DROP"))
     }
+    /** Cash share of a sale's propina: tip × cash paid / (total + tip), rounded. */
+    fun tipCash(tip: Long, grandTotal: Long, cashPaid: Long): Long = if (tip == 0L || grandTotal == 0L) 0 else com.listo.pos.core.Money.divRound(tip * cashPaid, grandTotal)
     fun sumType(entries: List<Row>, type: String) = entries.filter { it.str("entry_type") == type }.sumOf { it.long("amount_minor") ?: 0 }
 
     fun today(zone: ZoneId): LocalDate = Instant.ofEpochMilli(Clock.nowMs()).atZone(zone).toLocalDate()

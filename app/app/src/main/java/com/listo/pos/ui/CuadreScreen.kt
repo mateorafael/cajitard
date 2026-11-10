@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -79,6 +80,10 @@ object CuadreFmt {
         add(t("cq_step1") to Money.formatRd(v.drawer.opening))
         add(t("cq_step2") to Money.formatRd(v.salesTotal))
         listOf("CASH", "CARD", "TRANSFER", "STORE_CREDIT").forEach { m -> v.byMethod[m]?.takeIf { it != 0L }?.let { add("  " + t("pay_$m") to Money.formatRd(it)) } }
+        if (v.tip != 0L) {
+            add(t("cq_tip") to Money.formatRd(v.tip))
+            add("  " + t("cq_tip_cash_short") to Money.formatRd(v.tipCash))
+        }
         if (v.refunds.isNotEmpty()) {
             add(t("cq_refunds_n").format(v.refunds.size) to "-" + Money.formatRd(v.refundsTotal))
             v.refunds.sortedBy { it.at }.forEach { r ->
@@ -91,6 +96,7 @@ object CuadreFmt {
         if (v.drawer.other != 0L) add(t("cq_other") to Money.formatRd(v.drawer.other))
         val exp = v.closed?.expected ?: v.drawer.expected
         add(t("cq_should_have") to Money.formatRd(exp))
+        if (v.tipCash != 0L) add("  " + t("cq_tip_in_drawer") to Money.formatRd(v.tipCash))
         v.closed?.let { c ->
             add(t("cq_counted") to Money.formatRd(c.counted))
             add(t("cq_result") to resultText(c.difference, t))
@@ -235,6 +241,15 @@ private fun SalesStep(v: Cuadre.View, t: (String) -> String, open: Boolean, onTo
             Text(Money.formatRd(a), fontSize = 17.sp, style = PriceStyle, color = if (k == "CASH") C.Ink else C.Muted)
         } }
     }
+    if (v.tip != 0L) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(TipBg).padding(horizontal = 16.dp, vertical = 12.dp)
+        .semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.VolunteerActivism, null, tint = TipInk, modifier = Modifier.size(26.dp)); Spacer(Modifier.width(10.dp))
+            Text(t("cq_tip"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TipInk, modifier = Modifier.weight(1f))
+            Text(Money.formatRd(v.tip), fontSize = 20.sp, style = PriceStyle, color = TipInk, fontWeight = FontWeight.Bold)
+        }
+        Text(t("cq_tip_sub").format(Money.formatRd(v.tipCash)), fontSize = 15.sp, color = C.Ink, lineHeight = 20.sp)
+    }
     if (v.refunds.isNotEmpty()) {
         val arrow by animateFloatAsState(if (open) 180f else 0f, tween(250), label = "arrow")
         Surface(onClick = onToggle, shape = RoundedCornerShape(18.dp), color = RefundBg, border = BorderStroke(1.dp, Color(0xFFF6C9C4)),
@@ -257,6 +272,8 @@ private fun SalesStep(v: Cuadre.View, t: (String) -> String, open: Boolean, onTo
 }
 
 private val RefundBg = Color(0xFFFDF0EE)
+private val TipBg = Color(0xFFFFF4E0)
+private val TipInk = Color(0xFF9A5B00)
 
 /** "Devoluciones de hoy": when, what had been sold, what came back, and how the money went back. */
 @Composable
@@ -310,6 +327,7 @@ private fun ExpectedLine(v: Cuadre.View, t: (String) -> String) {
         append(t("cq_formula").format(Money.formatRd(d.opening), Money.formatRd(d.cashSales)))
         if (d.cashRefunds != 0L) append(t("cq_minus_refunds").format(Money.formatRd(d.cashRefunds)))
         if (d.other != 0L) append(t("cq_plus_other").format(Money.formatRd(d.other)))
+        if (v.tipCash != 0L) append(t("cq_plus_tip").format(Money.formatRd(v.tipCash)))
     }
     Text(f, fontSize = 16.sp, color = C.Muted, lineHeight = 22.sp)
     if (v.sessionStartedBeforeToday && v.openedAt != null && !v.openedByUser) Text(t("cq_since_note"), fontSize = 15.sp, color = C.Warn, lineHeight = 21.sp)

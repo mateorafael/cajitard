@@ -17,8 +17,8 @@ android {
     applicationId = "com.listo.pos"
     minSdk = 26
     targetSdk = 35
-    versionCode = 14
-    versionName = "0.9.2"
+    versionCode = 15
+    versionName = "0.9.3"
   }
   signingConfigs {
     if (releaseProps.getProperty("storeFile") != null) create("release") {

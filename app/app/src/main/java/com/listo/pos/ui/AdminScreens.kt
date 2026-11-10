@@ -251,6 +251,7 @@ fun SettingsScreen(vm: AppVm) {
                 BubbleButton("Español (RD)", Modifier.weight(1f), color = if (vm.lang == "es") C.Primary else C.Chip, textColor = if (vm.lang == "es") androidx.compose.ui.graphics.Color.White else C.Ink) { vm.setLanguage("es") }
                 BubbleButton("English", Modifier.weight(1f), color = if (vm.lang == "en") C.Primary else C.Chip, textColor = if (vm.lang == "en") androidx.compose.ui.graphics.Color.White else C.Ink) { vm.setLanguage("en") }
             }
+            Spacer(Modifier.height(12.dp)); TipCard(vm)
             Section(t("receipt"))
             Field(t("display_name"), display, { display = it }, help = t("display_name_help"))
             Field(t("receipt_footer"), footer, { footer = it })
@@ -336,6 +337,7 @@ fun TaxesScreen(vm: AppVm) {
                 }
                 CardBox(Modifier.weight(1.2f)) { Text(t("what_is_this"), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink); PriceSplit(vm); Para(t("tax_explain_body")) }
             }
+            TipCard(vm)
             Text(t("tax_kinds"), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 RateCard(Modifier.weight(1f), "18%", t("tax18_title"), t("tax18_body"), C.Primary)
@@ -422,4 +424,25 @@ fun TaxExplainDialog(vm: AppVm, onDismiss: () -> Unit) {
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { PriceSplit(vm); Text(t("tax_explain_body"), fontSize = 18.sp)
             Text(t("tax16_body"), fontSize = 17.sp, color = C.Muted, modifier = Modifier.padding(top = 8.dp)) } },
         confirmButton = { BubbleButton(t("understood")) { onDismiss() } })
+}
+
+
+/** "Propina legal 10%": on/off with a plain explanation and a worked example. */
+@Composable
+fun TipCard(vm: AppVm, modifier: Modifier = Modifier) {
+    val t = vm.t
+    CardBox(modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(androidx.compose.ui.graphics.Color(0xFFFFF4E0)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.VolunteerActivism, null, tint = androidx.compose.ui.graphics.Color(0xFF9A5B00), modifier = Modifier.size(32.dp)) }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t("tip_title"), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
+                Text(t(if (vm.tipOn) "tip_on_state" else "tip_off_state"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (vm.tipOn) C.Ok else C.Muted)
+            }
+            Switch(vm.tipOn, { vm.setTip(it) }, modifier = Modifier.semantics { contentDescription = t("tip_switch") })
+        }
+        Para(t("tip_body"))
+        Para(t("tip_example"), C.Muted)
+    }
 }

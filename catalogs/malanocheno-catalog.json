@@ -45,6 +45,12 @@
    "name": "Frozen",
    "nameEn": "Frozen",
    "art": "frozen"
+  },
+  {
+   "key": "sin-alcohol",
+   "name": "Sin alcohol",
+   "nameEn": "Alcohol-free",
+   "art": "no_alcohol"
   }
  ],
  "products": [
@@ -448,7 +454,7 @@
    "sku": "MNN-fresa-frozen",
    "name": "Fresa Frozen",
    "nameEn": "Fresa Frozen",
-   "folder": "frozen",
+   "folder": "sin-alcohol",
    "priceMinor": 35400,
    "priceIncludesTax": true,
    "taxClass": "ITBIS_STANDARD",
@@ -459,7 +465,7 @@
    "sku": "MNN-limonada-frozen",
    "name": "Limonada Frozen",
    "nameEn": "Limonada Frozen",
-   "folder": "frozen",
+   "folder": "sin-alcohol",
    "priceMinor": 35400,
    "priceIncludesTax": true,
    "taxClass": "ITBIS_STANDARD",
@@ -470,7 +476,7 @@
    "sku": "MNN-chinola-frozen",
    "name": "Chinola Frozen",
    "nameEn": "Chinola Frozen",
-   "folder": "frozen",
+   "folder": "sin-alcohol",
    "priceMinor": 35400,
    "priceIncludesTax": true,
    "taxClass": "ITBIS_STANDARD",
@@ -481,7 +487,7 @@
    "sku": "MNN-pina-frozen",
    "name": "Piña Frozen",
    "nameEn": "Piña Frozen",
-   "folder": "frozen",
+   "folder": "sin-alcohol",
    "priceMinor": 35400,
    "priceIncludesTax": true,
    "taxClass": "ITBIS_STANDARD",

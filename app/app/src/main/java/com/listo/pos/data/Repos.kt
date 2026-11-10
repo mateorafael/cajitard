@@ -210,9 +210,9 @@ class SalesRepo(private val db: Db, private val fiscal: FiscalRepo, private val 
         val session = if (hasCash) cash.currentOrOpen() else cash.current()
         val cogs = t.lines.mapNotNull { lt -> lt.line.unitCostMinor?.let { com.listo.pos.core.Money.extend(lt.line.qtyMilli, it) } }.takeIf { it.size == t.lines.size }?.sum()
         db.exec("""INSERT INTO sales(id,idempotency_key,kind,customer_id,buyer_rnc,buyer_name,ecf_type,subtotal_minor,discount_minor,taxable_minor,exempt_minor,
-                   itbis_minor,total_minor,cogs_minor,cash_session_id,created_at,note) VALUES(?,?,'SALE',NULL,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   itbis_minor,total_minor,tip_minor,cogs_minor,cash_session_id,created_at,note) VALUES(?,?,'SALE',NULL,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             saleId, req.idempotencyKey, req.buyerRnc?.takeIf { it.isNotBlank() }, req.buyerName, type, t.subtotalMinor, t.discountMinor,
-            t.taxableMinor, t.exemptMinor, t.itbisMinor, t.totalMinor, cogs, session, now, req.note)
+            t.taxableMinor, t.exemptMinor, t.itbisMinor, t.goodsTotalMinor, t.tipMinor, cogs, session, now, req.note)
         insertLines(saleId, t, sign = 1)
         for (p in req.payments) {
             val change = if (p.method == "CASH" && p.tenderedMinor != null) p.tenderedMinor - p.amountMinor else null
@@ -220,7 +220,7 @@ class SalesRepo(private val db: Db, private val fiscal: FiscalRepo, private val 
                 UuidV7.new(), saleId, p.method, p.amountMinor, p.tenderedMinor, change, p.reference, p.last4, now)
             if (p.method == "CASH" && session != null) cash.ledger(session, "SALE_CASH", p.amountMinor, saleId, null)
         }
-        enqueue(saleId, type, t.totalMinor)
+        enqueue(saleId, type, t.totalMinor)   // MontoTotal of the e-CF includes the propina
         saleId
     }
 
@@ -289,9 +289,9 @@ class SalesRepo(private val db: Db, private val fiscal: FiscalRepo, private val 
         val anyCash = (method ?: "") == "CASH" || (method == null && pays.any { it.str("method") == "CASH" })
         val session = if (anyCash) cash.currentOrOpen() else cash.current()
         db.exec("""INSERT INTO sales(id,idempotency_key,kind,original_sale_id,buyer_rnc,buyer_name,ecf_type,subtotal_minor,discount_minor,taxable_minor,exempt_minor,
-                   itbis_minor,total_minor,cogs_minor,cash_session_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   itbis_minor,total_minor,tip_minor,cogs_minor,cash_session_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             id, idempotencyKey, kind, originalId, o.str("buyer_rnc"), o.str("buyer_name"), if (kind == "VOID") o.int("ecf_type") else 34, -o.long("subtotal_minor")!!, -o.long("discount_minor")!!,
-            -o.long("taxable_minor")!!, -o.long("exempt_minor")!!, -o.long("itbis_minor")!!, -o.long("total_minor")!!, o.long("cogs_minor")?.let { -it }, session, now)
+            -o.long("taxable_minor")!!, -o.long("exempt_minor")!!, -o.long("itbis_minor")!!, -o.long("total_minor")!!, -(o.long("tip_minor") ?: 0), o.long("cogs_minor")?.let { -it }, session, now)
         for (l in db.query("SELECT * FROM sale_lines WHERE sale_id=? ORDER BY line_no", originalId)) {
             val lid = UuidV7.new()
             db.exec("""INSERT INTO sale_lines(id,sale_id,line_no,item_id,is_open_amount,description,unit,qty_milli,unit_price_minor,gross_minor,discount_minor,
@@ -304,7 +304,7 @@ class SalesRepo(private val db: Db, private val fiscal: FiscalRepo, private val 
                 db.exec("INSERT INTO stock_movements(id,item_id,qty_milli,reason,sale_line_id,created_at) VALUES(?,?,?,'REFUND',?,?)", UuidV7.new(), itemId, l.long("qty_milli"), lid, now)
         }
         if (method != null) {
-            val amt = -o.long("total_minor")!!
+            val amt = -(o.long("total_minor")!! + (o.long("tip_minor") ?: 0))   // the propina goes back with the return
             db.exec("INSERT INTO payments(id,sale_id,method,amount_minor,created_at) VALUES(?,?,?,?,?)", UuidV7.new(), id, method, amt, now)
             if (method == "CASH" && session != null) cash.ledger(session, "REFUND_CASH", amt, id, null)
         } else for (p in pays) {   // VOID: give back exactly what was taken, per method
@@ -324,7 +324,7 @@ class SalesRepo(private val db: Db, private val fiscal: FiscalRepo, private val 
         // A credit note must never reach the DGII before the invoice it modifies: release the invoice's correction window.
         db.exec("UPDATE e_cf_queue SET hold_until=NULL, updated_at=? WHERE sale_id=? AND hold_until IS NOT NULL", Clock.iso(), originalId)
         val id = reverse(originalId, "REFUND", idempotencyKey, method)
-        enqueue(id, 34, db.one("SELECT total_minor FROM sales WHERE id=?", id)!!.long("total_minor")!!)
+        enqueue(id, 34, db.one("SELECT total_minor + tip_minor t FROM sales WHERE id=?", id)!!.long("t")!!)
         id
     }
 
@@ -385,7 +385,7 @@ class CashRepo(private val db: Db) {
 
     /** Devoluciones (kind REFUND → nota de crédito E34) created in [fromUtc, toUtc), newest first, with the original sale. */
     fun refunds(fromUtc: String, toUtc: String): List<Cuadre.Refund> =
-        db.query("""SELECT r.id, r.created_at, rq.encf, o.id oid, o.created_at oat, o.total_minor ototal, oq.encf oencf
+        db.query("""SELECT r.id, r.created_at, rq.encf, o.id oid, o.created_at oat, o.total_minor + o.tip_minor ototal, oq.encf oencf
                     FROM sales r JOIN sales o ON o.id = r.original_sale_id
                     LEFT JOIN e_cf_queue rq ON rq.sale_id = r.id LEFT JOIN e_cf_queue oq ON oq.sale_id = o.id
                     WHERE r.kind='REFUND' AND r.created_at >= ? AND r.created_at < ? AND rq.voided_at IS NULL
@@ -412,13 +412,19 @@ class CashRepo(private val db: Db) {
         val closedToday = lastClosed != null && (cur == null || cur.str("opened_by_user_at") == null)
         val s = if (closedToday) lastClosed!! else cur
         val drawer = s?.let { Cuadre.drawer(entries(it.str("id")!!)) } ?: Cuadre.Drawer(0, 0, 0, 0)
+        val tipRows = db.query("""SELECT s.tip_minor t, s.total_minor + s.tip_minor g, (SELECT COALESCE(SUM(p.amount_minor),0) FROM payments p WHERE p.sale_id=s.id AND p.method='CASH') c
+                                 FROM sales s LEFT JOIN e_cf_queue q ON q.sale_id=s.id WHERE s.kind IN ('SALE','REFUND') AND s.tip_minor <> 0
+                                 AND s.created_at >= ? AND s.created_at < ? AND s.id $live AND (s.kind='SALE' OR q.voided_at IS NULL)""", from, to)
+        val tip = tipRows.sumOf { it.long("t") ?: 0 }
+        val tipCash = tipRows.sumOf { Cuadre.tipCash(it.long("t") ?: 0, it.long("g") ?: 0, it.long("c") ?: 0) }
         return Cuadre.View(
             salesTotal = mix.values.sum(), byMethod = mix, tickets = tickets, refunds = refunds(from, to),
             openedByUser = s?.str("opened_by_user_at") != null,
             openedAt = s?.let { it.str("opened_by_user_at") ?: it.str("opened_at") },
             sessionStartedBeforeToday = s?.str("opened_at")?.let { Cuadre.localDate(it, zone) < today } == true,
             drawer = drawer,
-            closed = if (closedToday) Cuadre.Closed(s!!.str("closed_at")!!, s.long("expected_minor")!!, s.long("counted_minor")!!) else null)
+            closed = if (closedToday) Cuadre.Closed(s!!.str("closed_at")!!, s.long("expected_minor")!!, s.long("counted_minor")!!) else null,
+            tip = tip, tipCash = tipCash)
     }
     fun entries(session: String) = db.query("SELECT * FROM cash_ledger WHERE session_id=? ORDER BY created_at", session)
 }

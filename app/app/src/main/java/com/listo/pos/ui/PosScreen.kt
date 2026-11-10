@@ -258,6 +258,10 @@ private fun CartPanel(vm: AppVm, modifier: Modifier, onEdit: (CartLine) -> Unit)
             Column(Modifier.fillMaxWidth().background(C.Paper).padding(16.dp)) {
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(bottom = 12.dp))
                 if (tot.chargeDiscountMinor > 0) Row { Text(t("discount"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ok); Text("-" + Money.formatRd(tot.chargeDiscountMinor), fontSize = 17.sp, color = C.Ok, style = PriceStyle) }
+                if (tot.tipMinor != 0L) Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.VolunteerActivism, null, tint = C.Warn, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
+                    Text(t("tip_line"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ink)
+                    Text("+" + Money.formatRd(tot.tipMinor), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(t("total"), Modifier.weight(1f), fontSize = 19.sp, color = C.Muted)
                     Text(Money.formatRd(tot.totalMinor), style = PriceStyle, fontSize = 30.sp, color = C.Ink)

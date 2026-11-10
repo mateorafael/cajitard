@@ -59,7 +59,8 @@ fun CheckoutScreen(vm: AppVm) {
                     Column(Modifier.padding(24.dp)) {
                         Text(if (paid > 0) t("remaining") else t("to_charge"), color = Color.White.copy(alpha = .85f), fontSize = 19.sp)
                         Text(Money.formatRd(remaining), style = PriceStyle, fontSize = 56.sp, color = Color.White)
-                        Text("${vm.cart.size} ${t("items_lc")}" + if (tot.chargeDiscountMinor > 0) " · ${t("discount")} -${Money.formatRd(tot.chargeDiscountMinor)}" else "",
+                        Text("${vm.cart.size} ${t("items_lc")}" + (if (tot.chargeDiscountMinor > 0) " · ${t("discount")} -${Money.formatRd(tot.chargeDiscountMinor)}" else "") +
+                            (if (tot.tipMinor > 0) " · ${t("tip_incl")} ${Money.formatRd(tot.tipMinor)}" else ""),
                             color = Color.White.copy(alpha = .85f), fontSize = 17.sp)
                     }
                 }

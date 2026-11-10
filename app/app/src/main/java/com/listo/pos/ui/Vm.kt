@@ -45,7 +45,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var selectedCat by mutableStateOf<String?>(null)
     var cart by mutableStateOf<List<CartLine>>(emptyList()); private set
     var globalDiscount by mutableStateOf<Discount?>(null)
-    val totals by derivedStateOf { CartMath.totals(cart, globalDiscount) }
+    /** Propina legal 10% on every sale (setting "tip.enabled"; off unless the business turns it on). */
+    var tipOn by mutableStateOf(false); private set
+    private val tipBp get() = if (tipOn) CartMath.TIP_BP else 0
+    val totals by derivedStateOf { CartMath.totals(cart, globalDiscount, tipBp) }
+    fun setTip(on: Boolean) { tipOn = on; io { settings.set("tip.enabled", if (on) "1" else "0") } }
     var setup by mutableStateOf<SetupStatus?>(null); private set
     var toast by mutableStateOf<String?>(null)
     /** Generated once per checkout attempt so a double tap / retry never double-books the sale. */
@@ -55,6 +59,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val graph = withContext(Dispatchers.IO) { Graph.get(app) }   // DB open + migrations off the main thread
             lang = withContext(Dispatchers.IO) { graph.settings.get("ui.lang") } ?: "es"
+            tipOn = withContext(Dispatchers.IO) { graph.settings.get("tip.enabled") } == "1"
             g = graph
             reloadCatalog(); refreshSetup()
             importPending(app)
@@ -261,7 +266,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val lines = EditCart.fromLines(sales.lines(saleId))
         withContext(Dispatchers.Main) {
             clearCart(); cart = lines
-            replacing = Replacing(saleId, q?.str("encf") ?: Money.formatRd(s.long("total_minor") ?: 0), s.str("buyer_rnc"), s.str("buyer_name"))
+            replacing = Replacing(saleId, q?.str("encf") ?: Money.formatRd((s.long("total_minor") ?: 0) + (s.long("tip_minor") ?: 0)), s.str("buyer_rnc"), s.str("buyer_name"))
             home()
         }
     }
@@ -278,7 +283,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun markDelivered(saleId: String) = io { ecf.markDelivered(saleId) }
 
     fun checkout(payments: List<PaymentIn>, buyerRnc: String?, buyerName: String?) = io {
-        val id = sales.checkout(CheckoutRequest(checkoutKey, CartMath.totals(cart, globalDiscount), payments, buyerRnc, buyerName))
+        val id = sales.checkout(CheckoutRequest(checkoutKey, CartMath.totals(cart, globalDiscount, tipBp), payments, buyerRnc, buyerName))
         val old = replacing
         if (old != null) {   // the corrected sale replaces the old one (deleted, number voided, or credit note if it was already given)
             val r = sales.voidInWindow(old.saleId, "edit-" + id)

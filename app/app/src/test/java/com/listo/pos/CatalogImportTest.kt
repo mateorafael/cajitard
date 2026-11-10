@@ -37,7 +37,7 @@ class CatalogImportTest {
     private fun idle() { repeat(15) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }; rule.waitForIdle() }
     private fun until(what: String, ok: () -> Boolean) { repeat(400) { if (ok()) return; shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }; fail("timeout: $what") }
     @Composable private fun Router(v: AppVm) = ListoTheme { when (val s = v.screen) {
-        Screen.Pos -> PosScreen(v); Screen.Catalog -> CatalogScreen(v); is Screen.EditItem -> EditItemScreen(v, s.id, s.folder); else -> PosScreen(v) } }
+        Screen.Pos -> PosScreen(v); Screen.Catalog -> CatalogScreen(v); Screen.Cash -> CashScreen(v, poll = false); Screen.Taxes -> TaxesScreen(v); is Screen.EditItem -> EditItemScreen(v, s.id, s.folder); else -> PosScreen(v) } }
 
     private fun bundle(json: String, files: Map<String, ByteArray> = emptyMap()): ByteArray = ByteArrayOutputStream().also { bo ->
         ZipOutputStream(bo).use { z -> z.putNextEntry(ZipEntry("catalog.json")); z.write(json.toByteArray()); z.closeEntry()
@@ -75,7 +75,9 @@ class CatalogImportTest {
         real.copyTo(File(dir, real.name), overwrite = true)
         val v = AppVm(app); until("import") { v.g != null && v.catalog.items.size == 40 && !v.importing }
         val g = v.g!!
-        assertEquals(listOf("De la casa", "Clásicos", "Sangrías", "Martinis", "Tónicas", "Mojitos", "Frozen"), v.catalog.categories.map { it.name })
+        assertEquals(listOf("De la casa", "Clásicos", "Sangrías", "Martinis", "Tónicas", "Mojitos", "Frozen", "Sin alcohol"), v.catalog.categories.map { it.name })
+        assertEquals(setOf("Fresa Frozen", "Limonada Frozen", "Chinola Frozen", "Piña Frozen"),
+            v.catalog.items.filter { it.categoryId == v.catalog.categories.first { c -> c.name == "Sin alcohol" }.id }.map { it.name }.toSet())
         assertTrue(v.catalog.items.all { it.image != null && File(it.image!!).exists() && it.priceIncludesTax })
         assertEquals(34, v.catalog.items.count { it.priceMinor == 35400L }); assertEquals(6, v.catalog.items.count { it.priceMinor == 41300L })
         assertTrue(File(dir, real.name + ".importado").exists()); assertFalse(File(dir, real.name).exists())
@@ -86,7 +88,22 @@ class CatalogImportTest {
         rule.onRoot().captureRoboImage("$out/import-de-la-casa.png")
         v.selectedCat = v.catalog.categories.first { it.name == "Frozen" }.id; idle()
         rule.onRoot().captureRoboImage("$out/import-frozen.png")
+        v.selectedCat = v.catalog.categories.first { it.name == "Sin alcohol" }.id; idle()
+        rule.onRoot().captureRoboImage("$out/import-sin-alcohol.png")
         v.go(Screen.EditItem(v.catalog.items.first { it.name == "GP Honey" }.id)); idle(); idle()
         rule.onRoot().captureRoboImage("$out/import-editar.png")
+        // propina legal on: cart, cobro and cuadre
+        v.home(); v.setTip(true); v.selectedCat = v.catalog.categories.first { it.name == "De la casa" }.id
+        v.addItem(v.catalog.items.first { it.name == "GP Honey" }); v.addItem(v.catalog.items.first { it.name == "Paloma Fizz" }); idle()
+        assertEquals(3000L + 3500L, v.totals.tipMinor); assertEquals(35400L + 41300L + 6500L, v.totals.totalMinor)
+        rule.onNodeWithText("Propina legal 10%", useUnmergedTree = true).assertExists()
+        rule.onRoot().captureRoboImage("$out/propina-carrito.png")
+        val t = v.totals
+        g.sales.checkout(com.listo.pos.data.CheckoutRequest("tip-1", t, listOf(com.listo.pos.data.PaymentIn("CASH", t.totalMinor)), null, null))
+        v.clearCart(); v.go(Screen.Cash); idle(); idle()
+        rule.onAllNodesWithText("Propina del día", useUnmergedTree = true).onFirst().assertExists()
+        rule.onRoot().captureRoboImage("$out/propina-cuadre.png")
+        v.go(Screen.Taxes); idle()
+        rule.onRoot().captureRoboImage("$out/propina-ajuste.png")
     }
 }

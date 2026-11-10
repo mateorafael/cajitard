@@ -237,7 +237,9 @@ fun FacturaDetailScreen(vm: AppVm, saleId: String) {
                     Line2(t("inv_base") + " 18%", Money.format(sumBy("ITBIS_STANDARD", "net_minor"))); Line2("ITBIS 18%", Money.format(sumBy("ITBIS_STANDARD", "itbis_minor")))
                     if (sumBy("ITBIS_REDUCED", "net_minor") != 0L) { Line2(t("inv_base") + " 16%", Money.format(sumBy("ITBIS_REDUCED", "net_minor"))); Line2("ITBIS 16%", Money.format(sumBy("ITBIS_REDUCED", "itbis_minor"))) }
                     Line2(t("inv_exempt"), Money.format(sumBy("ITBIS_EXEMPT", "net_minor")))
-                    Line2(t("total"), Money.formatRd(s.long("total_minor") ?: 0), big = true)
+                    val tip = s.long("tip_minor") ?: 0
+                    if (tip != 0L) Line2(t("tip_line"), Money.format(tip))
+                    Line2(t("total"), Money.formatRd((s.long("total_minor") ?: 0) + tip), big = true)
                 }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {

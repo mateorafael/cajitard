@@ -53,7 +53,7 @@ class InvoiceRepo(private val db: Db) {
         if (qs.isNotEmpty()) {
             val amt = Money.parseMinor(qs)
             val p = mutableListOf("q.encf LIKE ?", "s.buyer_rnc LIKE ?", "s.buyer_name LIKE ?"); a.addAll(listOf("%${qs.uppercase()}%", "%${qs.filter { it.isDigit() }.ifEmpty { qs }}%", "%$qs%"))
-            if (amt != null && qs.any { it.isDigit() }) { p += "ABS(s.total_minor) = ?"; a += amt }
+            if (amt != null && qs.any { it.isDigit() }) { p += "ABS(s.total_minor + s.tip_minor) = ?"; a += amt }
             w += "(" + p.joinToString(" OR ") + ")"
         }
         return w.joinToString(" AND ") to a
@@ -64,7 +64,7 @@ class InvoiceRepo(private val db: Db) {
 
     fun page(f: InvFilter, limit: Int = 60, offset: Int = 0): List<InvRow> {
         val (w, a) = where(f)
-        return db.query("""SELECT s.id, q.encf, s.created_at, s.ecf_type, s.kind, s.buyer_rnc, s.buyer_name, s.total_minor, s.itbis_minor, $stExpr state, q.hold_until
+        return db.query("""SELECT s.id, q.encf, s.created_at, s.ecf_type, s.kind, s.buyer_rnc, s.buyer_name, s.total_minor + s.tip_minor total_minor, s.itbis_minor, $stExpr state, q.hold_until
                            $from WHERE $w ORDER BY s.created_at DESC, s.id DESC LIMIT ? OFFSET ?""", *(a + limit + offset).toTypedArray())
             .map { InvRow(it.str("id")!!, it.str("encf"), it.str("created_at")!!, it.int("ecf_type")!!, it.str("kind")!!, it.str("buyer_rnc"), it.str("buyer_name"),
                 it.long("total_minor")!!, it.long("itbis_minor")!!, it.str("state"), it.str("hold_until")) }

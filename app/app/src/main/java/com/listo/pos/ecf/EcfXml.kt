@@ -10,14 +10,26 @@ import com.listo.pos.core.Money
  */
 data class EcfParty(val rnc: String?, val name: String?, val address: String? = null)
 data class EcfLine(val no: Int, val name: String, val isService: Boolean, val qtyMilli: Long, val unit: String, val unitPriceMinor: Long,
-                   val discountMinor: Long, val amountMinor: Long, val billingIndicator: Int)
+                   val discountMinor: Long, val amountMinor: Long, val billingIndicator: Int,
+                   /** Line pays propina legal → TablaImpuestoAdicional/ImpuestoAdicional/TipoImpuesto 001. */
+                   val propina: Boolean = false)
 data class EcfRef(val encfModified: String, val dateModified: String, val modificationCode: Int)
 data class EcfDoc(
     val type: Int, val encf: String, val seqExpiry: String?, val issueDate: String /* dd-MM-yyyy */,
     val emisor: EcfParty, val comprador: EcfParty?, val lines: List<EcfLine>,
     val taxedStdMinor: Long, val taxedRedMinor: Long, val exemptMinor: Long, val itbisStdMinor: Long, val itbisRedMinor: Long, val totalMinor: Long,
     val paymentType: Int /* TipoPago: 1 contado, 2 crédito, 3 gratuito (VERIFIED Formato e-CF) */, val ref: EcfRef? = null,
+    /** Propina legal (10%). [totalMinor] already includes it: MontoTotal = MontoGravadoTotal + MontoExento + TotalITBIS + MontoImpuestoAdicional. */
+    val tipMinor: Long = 0,
 )
+
+/**
+ * Propina legal in the e-CF — VERIFIED against the DGII XSDs (CodificacionTipoImpuestosType / ImpuestosAdicionalesType: 001 = Propina Legal)
+ * and the Formato e-CF: each item that pays it carries TablaImpuestoAdicional/TipoImpuesto 001, and Totales carries MontoImpuestoAdicional plus
+ * ImpuestosAdicionales/ImpuestoAdicional {TipoImpuesto 001, TasaImpuestoAdicional 10, OtrosImpuestosAdicionales = monto}. The DGII checks that
+ * OtrosImpuestosAdicionales matches 10% of the MontoItem of those items, so the propina is computed on the same pre-ITBIS net amounts.
+ */
+object Propina { const val CODE = "001"; const val RATE = "10.00" }
 
 /** IndicadorFacturacion — VERIFIED (Formato e-CF, campo B.2; XSD enum 0..4): 0 no facturable, 1 ITBIS1 18%, 2 ITBIS2 16%, 3 ITBIS3 0%, 4 exento. */
 object BillingIndicator {
@@ -90,6 +102,9 @@ object EcfXmlBuilder {
         if (d.taxedStdMinor + d.taxedRedMinor != 0L) w.el("TotalITBIS", a(d.itbisStdMinor + d.itbisRedMinor))
         if (d.taxedStdMinor != 0L) w.el("TotalITBIS1", a(d.itbisStdMinor))
         if (d.taxedRedMinor != 0L) w.el("TotalITBIS2", a(d.itbisRedMinor))
+        if (d.tipMinor > 0) w.el("MontoImpuestoAdicional", a(d.tipMinor)).open("ImpuestosAdicionales").open("ImpuestoAdicional")
+            .el("TipoImpuesto", Propina.CODE).el("TasaImpuestoAdicional", Propina.RATE).el("OtrosImpuestosAdicionales", a(d.tipMinor))
+            .close("ImpuestoAdicional").close("ImpuestosAdicionales")
         w.el("MontoTotal", a(d.totalMinor)).close("Totales").close("Encabezado")
         w.open("DetallesItems")
         for (l in d.lines) {
@@ -98,6 +113,7 @@ object EcfXmlBuilder {
                 .el("CantidadItem", Money.xmlQty(l.qtyMilli)).el("UnidadMedida", UnitCode.of(l.unit)?.toString())
                 .el("PrecioUnitarioItem", a(l.unitPriceMinor))
             if (l.discountMinor != 0L) w.el("DescuentoMonto", a(l.discountMinor))
+            if (l.propina && d.tipMinor > 0) w.open("TablaImpuestoAdicional").open("ImpuestoAdicional").el("TipoImpuesto", Propina.CODE).close("ImpuestoAdicional").close("TablaImpuestoAdicional")
             w.el("MontoItem", a(l.amountMinor)).close("Item")
         }
         w.close("DetallesItems")
@@ -125,6 +141,8 @@ object EcfXmlBuilder {
         if (d.taxedStdMinor + d.taxedRedMinor != 0L) w.el("TotalITBIS", a(d.itbisStdMinor + d.itbisRedMinor))
         if (d.taxedStdMinor != 0L) w.el("TotalITBIS1", a(d.itbisStdMinor))
         if (d.taxedRedMinor != 0L) w.el("TotalITBIS2", a(d.itbisRedMinor))
+        if (d.tipMinor > 0) w.el("MontoImpuestoAdicional", a(d.tipMinor)).open("ImpuestosAdicionales").open("ImpuestoAdicional")
+            .el("TipoImpuesto", Propina.CODE).el("OtrosImpuestosAdicionales", a(d.tipMinor)).close("ImpuestoAdicional").close("ImpuestosAdicionales")
         w.el("MontoTotal", a(d.totalMinor)).close("Totales").el("CodigoSeguridadeCF", securityCode).close("Encabezado")
         return w.close("RFCE").toString()
     }

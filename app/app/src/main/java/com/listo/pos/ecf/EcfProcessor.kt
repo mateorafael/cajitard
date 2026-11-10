@@ -88,10 +88,10 @@ class EcfProcessor(
         val saleId = q.str("sale_id")!!; val qid = q.str("id")!!; val type = q.int("ecf_type")!!
         val sale = db.one("SELECT * FROM sales WHERE id=?", saleId)!!
         val ref = if (type == 34) {
-            val orig = db.one("SELECT q.encf, s.created_at, s.total_minor FROM sales s JOIN e_cf_queue q ON q.sale_id=s.id WHERE s.id=?", sale.str("original_sale_id"))
+            val orig = db.one("SELECT q.encf, s.created_at, s.total_minor + s.tip_minor total_minor FROM sales s JOIN e_cf_queue q ON q.sale_id=s.id WHERE s.id=?", sale.str("original_sale_id"))
             val oe = orig?.str("encf") ?: return@tx false
             // CodigoModificacion (VERIFIED, Formato e-CF v1.0): 1 anula el NCF (devolución total), 3 corrige montos (devolución parcial)
-            val full = kotlin.math.abs(sale.long("total_minor") ?: 0) >= kotlin.math.abs(orig.long("total_minor") ?: 0)
+            val full = kotlin.math.abs((sale.long("total_minor") ?: 0) + (sale.long("tip_minor") ?: 0)) >= kotlin.math.abs(orig.long("total_minor") ?: 0)
             EcfRef(oe, dmy.format(Instant.parse(orig.str("created_at")).atZone(zone)), if (full) 1 else 3)
         } else null
         val encf = seq.allocate(c.env, type, saleId) ?: return@tx false
@@ -123,18 +123,20 @@ class EcfProcessor(
 
     fun buildDoc(sale: Row, lines: List<Row>, biz: SettingsRepo.Business, type: Int, encf: String, seqExpiry: String?, ref: EcfRef?): EcfDoc {
         fun abs(v: Long?) = kotlin.math.abs(v ?: 0)
+        val tip = abs(sale.long("tip_minor"))
         val tl = lines.map { l ->
             val tc = TaxClass.valueOf(l.str("tax_class")!!)
             val item = l.str("item_id")?.let { db.one("SELECT kind FROM items WHERE id=?", it) }
             EcfLine(l.int("line_no")!!, l.str("description")!!, item?.str("kind") == "SERVICE", abs(l.long("qty_milli")), l.str("unit")!!,
                 l.long("unit_price_minor")!!, abs(l.long("discount_minor")), abs(l.long("net_minor")),
-                when (tc) { TaxClass.ITBIS_STANDARD -> BillingIndicator.ITBIS1_18; TaxClass.ITBIS_REDUCED -> BillingIndicator.ITBIS2_16; TaxClass.ITBIS_EXEMPT -> BillingIndicator.EXEMPT })
+                when (tc) { TaxClass.ITBIS_STANDARD -> BillingIndicator.ITBIS1_18; TaxClass.ITBIS_REDUCED -> BillingIndicator.ITBIS2_16; TaxClass.ITBIS_EXEMPT -> BillingIndicator.EXEMPT },
+                propina = tip > 0)
         }
         fun sum(tc: TaxClass, col: String) = lines.filter { it.str("tax_class") == tc.name }.sumOf { abs(it.long(col)) }
         return EcfDoc(type, encf, seqExpiry, dmy.format(Instant.parse(sale.str("created_at")).atZone(zone)),
             EcfParty(biz.rnc, biz.legalName, biz.address), EcfParty(sale.str("buyer_rnc"), sale.str("buyer_name")), tl,
             sum(TaxClass.ITBIS_STANDARD, "net_minor"), sum(TaxClass.ITBIS_REDUCED, "net_minor"), sum(TaxClass.ITBIS_EXEMPT, "net_minor"),
-            sum(TaxClass.ITBIS_STANDARD, "itbis_minor"), sum(TaxClass.ITBIS_REDUCED, "itbis_minor"), abs(sale.long("total_minor")), 1, ref)
+            sum(TaxClass.ITBIS_STANDARD, "itbis_minor"), sum(TaxClass.ITBIS_REDUCED, "itbis_minor"), abs(sale.long("total_minor")) + tip, 1, ref, tipMinor = tip)
     }
 
     /** Submit due rows. Idempotent: rows already SUBMITTED/ACCEPTED are never re-sent; signed XML is immutable. */
@@ -196,6 +198,6 @@ class EcfProcessor(
 
     fun counts(): Map<String, Long> = db.query("SELECT state, COUNT(*) c FROM e_cf_queue GROUP BY state").associate { it.str("state")!! to it.long("c")!! }
     fun queueRow(saleId: String) = db.one("SELECT * FROM e_cf_queue WHERE sale_id=?", saleId)
-    fun list(limit: Int = 200) = db.query("SELECT q.*, s.total_minor FROM e_cf_queue q JOIN sales s ON s.id=q.sale_id ORDER BY q.created_at DESC LIMIT ?", limit)
+    fun list(limit: Int = 200) = db.query("SELECT q.*, s.total_minor + s.tip_minor total_minor FROM e_cf_queue q JOIN sales s ON s.id=q.sale_id ORDER BY q.created_at DESC LIMIT ?", limit)
     fun retryNow(id: String) = db.exec("UPDATE e_cf_queue SET next_attempt_at=NULL, updated_at=? WHERE id=? AND state='FAILED_RETRYABLE'", Clock.iso(), id)
 }

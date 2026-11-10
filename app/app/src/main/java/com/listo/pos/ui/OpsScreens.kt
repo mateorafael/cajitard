@@ -102,7 +102,7 @@ fun SalesScreen(vm: AppVm) {
             items(list, key = { it.str("id")!! }) { r ->
                 Row(Modifier.heightIn(min = 72.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("${r.str("created_at")?.take(16)} · ${Money.formatRd(r.long("total_minor") ?: 0)}", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("${r.str("created_at")?.take(16)} · ${Money.formatRd((r.long("total_minor") ?: 0) + (r.long("tip_minor") ?: 0))}", fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Para((if (r.str("kind") == "REFUND") t("refund") + " · " else "") + (r.str("encf") ?: "") + " · " + t("q_" + (r.str("ecf_state") ?: "")), C.Muted)
                     }
                     OutlineBubble(t("view")) { vm.go(Screen.Receipt(r.str("id")!!)) }
@@ -114,7 +114,7 @@ fun SalesScreen(vm: AppVm) {
     confirm?.let { r ->
         androidx.compose.material3.AlertDialog(onDismissRequest = { confirm = null },
             title = { Text(t("refund_confirm"), fontSize = 22.sp) },
-            text = { Text(t("refund_explain").format(Money.formatRd(r.long("total_minor") ?: 0)), fontSize = 18.sp) },
+            text = { Text(t("refund_explain").format(Money.formatRd((r.long("total_minor") ?: 0) + (r.long("tip_minor") ?: 0))), fontSize = 18.sp) },
             confirmButton = { BubbleButton(t("refund_cash"), color = C.Danger) { val id = r.str("id")!!; confirm = null
                 vm.io { sales.refund(id, "CASH", UuidV7.new()); ecf.prepareAll() }; EcfWorker.kick(ctx); tick++ } },
             dismissButton = { OutlineBubble(t("cancel")) { confirm = null } })

@@ -53,10 +53,16 @@ data class CartTotals(
     val exemptMinor: Long,
     val itbisStdMinor: Long,
     val itbisRedMinor: Long,
+    /** Propina legal rate (1000 = 10%) and amount; 0 when the business doesn't charge it. */
+    val tipBp: Int = 0,
+    val tipMinor: Long = 0,
 ) {
     val taxableMinor get() = taxableStdMinor + taxableRedMinor
     val itbisMinor get() = itbisStdMinor + itbisRedMinor
-    val totalMinor get() = taxableMinor + exemptMinor + itbisMinor
+    /** Fiscal total of the goods/services (what sales.total_minor stores): base + ITBIS, without propina. */
+    val goodsTotalMinor get() = taxableMinor + exemptMinor + itbisMinor
+    /** What the customer pays: goods + propina legal. */
+    val totalMinor get() = goodsTotalMinor + tipMinor
     /** Customer-facing discount (what the cashier typed / sees). */
     val chargeDiscountMinor get() = lines.sumOf { it.chargeDiscountMinor }
 }
@@ -73,7 +79,11 @@ object CartMath {
      * proportionally to their net (largest-remainder, so the allocation sums exactly).
      * ITBIS is then computed per line on the discounted base.
      */
-    fun totals(lines: List<CartLine>, global: Discount? = null): CartTotals {
+    /** Propina legal (Código de Trabajo art. 228): 10% of the consumo before ITBIS, after discounts. */
+    const val TIP_BP = 1000
+    fun tipOf(netBeforeItbisMinor: Long, tipBp: Int): Long = if (tipBp <= 0 || netBeforeItbisMinor <= 0) 0 else Money.pct(netBeforeItbisMinor, tipBp)
+
+    fun totals(lines: List<CartLine>, global: Discount? = null, tipBp: Int = 0): CartTotals {
         val gross = lines.map { Money.extend(it.qtyMilli, it.unitPriceMinor) }
         val lineDisc = lines.mapIndexed { i, l -> discountOf(gross[i], l.discount) }
         val afterLine = gross.indices.map { gross[it] - lineDisc[it] }
@@ -102,6 +112,8 @@ object CartMath {
             exemptMinor = lt.filter { it.line.taxClass == TaxClass.ITBIS_EXEMPT }.sumOf { it.netMinor },
             itbisStdMinor = lt.filter { it.line.taxClass == TaxClass.ITBIS_STANDARD }.sumOf { it.itbisMinor },
             itbisRedMinor = lt.filter { it.line.taxClass == TaxClass.ITBIS_REDUCED }.sumOf { it.itbisMinor },
+            tipBp = tipBp,
+            tipMinor = tipOf(lt.sumOf { it.netMinor }, tipBp),
         )
     }
 
