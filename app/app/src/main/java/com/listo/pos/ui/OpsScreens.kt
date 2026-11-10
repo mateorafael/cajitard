@@ -28,43 +28,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-fun CashScreen(vm: AppVm) {
-    val t = vm.t; val g = vm.g ?: return
-    var session by remember { mutableStateOf<String?>(null) }; var expected by remember { mutableStateOf(0L) }
-    var ledger by remember { mutableStateOf<List<Row>>(emptyList()) }; var tick by remember { mutableStateOf(0) }
-    var amt by remember { mutableStateOf("") }; var reason by remember { mutableStateOf("") }; var note by remember { mutableStateOf("") }
-    var counted by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(tick) { withContext(vm.dbx) { val s = g.cash.currentOrOpen(); Triple(s, s?.let { g.cash.expected(it) } ?: 0L, s?.let { g.cash.entries(it) }.orEmpty()) }
-        .let { session = it.first; expected = it.second; ledger = it.third } }
-    val m = Money.parseMinor(amt)
-    Column(Modifier.fillMaxSize()) {
-        BackBar(t("cash"), t("back"), vm::back)
-        Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-            result?.let { Para(it, C.Warn) }
-            run {   // v8: the session opens itself (fondo 0); this screen is only the optional "cuadre del día"
-                Para(t("cuadre_intro"), C.Muted)
-                Text(t("expected_in_drawer") + ": " + Money.formatRd(expected), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                ledger.forEach { r -> Para("${r.str("created_at")?.take(16)} · ${t("cash_" + r.str("entry_type"))} · ${Money.format(r.long("amount_minor") ?: 0)}" + (r.str("reason")?.let { " · $it" } ?: "")) }
-                Field(t("amount"), amt, { amt = it }, numeric = true); Field(t("reason"), reason, { reason = it })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BubbleButton(t("cash_in"), Modifier.weight(1f), enabled = m != null && m > 0) { val a = m!!; val r = reason; amt = ""; reason = ""; vm.io { cash.movement("PAY_IN", a, r) }; tick++ }
-                    BubbleButton(t("cash_out"), Modifier.weight(1f), enabled = m != null && m > 0) { val a = m!!; val r = reason; amt = ""; reason = ""; vm.io { cash.movement("PAY_OUT", a, r) }; tick++ }
-                }
-                Section(t("close_drawer")); Para(t("close_help"), C.Muted)
-                Field(t("counted_cash"), counted, { counted = it }, numeric = true)
-                Field(t("note"), note, { note = it })
-                BubbleButton(t("close_with_counted"), Modifier.fillMaxWidth(), color = C.Primary, enabled = Money.parseMinor(counted) != null) {
-                    val c = Money.parseMinor(counted)!!; val n = note; counted = ""
-                    vm.io { val r = cash.close(c, n.ifBlank { null })
-                        withContext(Dispatchers.Main) { result = t("closed_result").format(Money.formatRd(r.expected), Money.formatRd(r.counted), Money.formatRd(r.discrepancy)); tick++ } }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun StockScreen(vm: AppVm) {
     val t = vm.t; val g = vm.g ?: return
     var levels by remember { mutableStateOf<List<Row>>(emptyList()) }; var tick by remember { mutableStateOf(0) }

@@ -25,6 +25,7 @@ json.dump({"versionCode":int(c),"versionName":n,"apkUrl":u,"sha256":s,"minSuppor
 P
 echo "Construido $FILE v$CODE sha256=$SHA"
 [ "${SKIP_DEPLOY:-}" = 1 ] && exit 0
+[ -x "$WORKER/node_modules/.bin/wrangler" ] || (cd "$WORKER" && npm ci --no-audit --no-fund >/dev/null)
 (cd "$WORKER" && npx wrangler deploy >/dev/null)
 sleep 3
 LIVE=$(curl -fsS "$BASE/app/latest.json?t=$(date +%s)"); echo "$LIVE" | grep -q "\"$SHA\"" || { echo "Manifiesto en vivo no coincide"; exit 1; }

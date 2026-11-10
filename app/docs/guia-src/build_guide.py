@@ -80,18 +80,20 @@ p1 = '''
 <li>Con tarjeta o transferencia puedes anotar la <b>referencia</b> del voucher o del banco. Es opcional.</li>
 <li>Toca <span class="btn g">Cobrar</span> para terminar.</li></ol>
 <img class="shot" src="v8/3-cobrar.png">
-<div class="step pb"><div class="num">6</div><h2>La caja y el cuadre del día</h2></div>
-<p>La caja <b>se abre sola</b> cuando abres la app. No tienes que hacer nada para empezar a vender.</p>
-<ol><li>Al final del día, si quieres: <b>Menú → Cuadre del día</b>.</li><li>Ahí ves cuánto efectivo debería haber.</li>
-<li>Cuenta el dinero, escríbelo y toca <span class="btn">Hacer cuadre con lo contado</span>. La app te dice si sobra o falta.</li></ol>
-<div class="tip"><b>Es opcional:</b> el cuadre nunca te impide vender.</div>
+<div class="step pb"><div class="num">6</div><h2>El cuadre de caja</h2></div>
+<p>Puedes vender sin abrir la caja. El cuadre es opcional. Ve a <b>Menú → Cuadre de caja</b>. Son 3 pasos:</p>
+<ol><li><b>Abrir caja con</b>: escribe con cuánto efectivo empiezas y toca <span class="btn">OK</span>. Si te equivocaste, toca <b>Corregir</b>.</li>
+<li><b>Ventas en el día</b>: ahí ves cuánto has vendido hoy, en efectivo, con tarjeta o por transferencia.</li>
+<li><b>Cerrar caja</b>: cuenta el efectivo, escríbelo y toca <span class="btn">Cerrar caja</span>. La app te dice si <b>cuadra perfecto</b>, si <b>sobra</b> o si <b>falta</b>.</li></ol>
+<img class="shot" src="v8/cuadre.png">
+<div class="tip"><b>Debe haber</b> = lo que abriste + lo que vendiste en efectivo − lo que devolviste en efectivo. Después de cerrar puedes <b>imprimir</b> o <b>compartir</b> el resumen.</div>
 <div class="step"><div class="num">7</div><h2>Conecta la impresora</h2></div>
 <ol><li>Prende la impresora y emparéjala en <b>Ajustes de Android → Bluetooth</b>.</li>
 <li>En la app: <b>Menú → Impresora</b>. Acepta el permiso de Bluetooth.</li>
 <li>Toca tu impresora, escoge el <b>Papel</b> y toca <span class="btn">Imprimir prueba</span>.</li></ol>
 <div class="step pb"><div class="num">8</div><h2>El Menú</h2></div>
 <img class="shot" src="v8/v8-menu.png">
-<ul class="check"><li><b>Editar productos</b>: cambia, ordena o borra productos y carpetas.</li><li><b>Cuadre del día</b>: el efectivo y el cuadre opcional.</li>
+<ul class="check"><li><b>Editar productos</b>: cambia, ordena o borra productos y carpetas.</li><li><b>Cuadre de caja</b>: abrir, ver las ventas del día y cerrar.</li>
 <li><b>Facturas</b> y <b>Facturas recibidas</b>: las tuyas y las que te mandan tus suplidores.</li><li><b>Ventas</b> y <b>Reportes</b>: lo que has vendido.</li>
 <li><b>Impresora</b>, <b>DGII</b> (el asistente de la Parte 2) y <b>Ajustes</b>.</li><li><b>Ayuda con configuración</b>: esta misma guía, dentro de la app y sin internet.</li></ul>
 <div class="step pb"><div class="num">9</div><h2>Ver tus facturas</h2></div>

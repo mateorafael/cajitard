@@ -111,7 +111,7 @@ class V8Test {
     @Test fun menu_and_taxes_screens() {
         val v = vm(true); v.go(Screen.Menu); rule.setContent { Router(v) }; idle()
         rule.onNodeWithText("Vender").assertDoesNotExist(); rule.onNodeWithText("Opciones de producto").assertDoesNotExist()
-        rule.onNodeWithText("Editar productos").assertExists(); rule.onNodeWithText("Cuadre del día").assertExists()
+        rule.onNodeWithText("Editar productos").assertExists(); rule.onNodeWithText("Cuadre de caja").assertExists()
         rule.onRoot().captureRoboImage("$out/v8-menu.png")
         v.go(Screen.Taxes); idle()
         rule.onNodeWithText("Precio con ITBIS incluido (18%)").assertExists()

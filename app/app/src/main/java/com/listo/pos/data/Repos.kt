@@ -6,6 +6,7 @@ import com.listo.pos.core.Money
 import com.listo.pos.core.TaxClass
 import com.listo.pos.core.UuidV7
 import java.time.LocalDate
+import java.time.ZoneId
 
 // ---------------- Settings ----------------
 class SettingsRepo(private val db: Db) {
@@ -354,13 +355,57 @@ class CashRepo(private val db: Db) {
     fun expected(session: String) = db.scalarLong("SELECT COALESCE(SUM(amount_minor),0) FROM cash_ledger WHERE session_id=?", session)
     data class CloseResult(val expected: Long, val counted: Long, val discrepancy: Long)
     fun close(countedMinor: Long, note: String?): CloseResult = db.tx {
-        val s = current() ?: error("no open session")
+        val s = currentOrOpen()
         val exp = expected(s); val d = countedMinor - exp
         if (d != 0L) ledger(s, "CLOSING_ADJUSTMENT", d, null, "discrepancy")
         db.exec("UPDATE cash_sessions SET closed_at=?, counted_minor=?, expected_minor=?, discrepancy_minor=?, note=? WHERE id=?", Clock.iso(), countedMinor, exp, d, note, s)
         CloseResult(exp, countedMinor, d)
     }
     fun sessions() = db.query("SELECT * FROM cash_sessions ORDER BY opened_at DESC LIMIT 60")
+
+    /**
+     * Step 1 of the cuadre: "Abrir caja con X". Never required to sell. Sets (or corrects) the opening cash of the current
+     * session with an append-only OPENING_FLOAT delta. A session that opened by itself on an earlier day and was never
+     * opened/closed by the owner is closed quietly (no count, note 'auto') so today starts clean.
+     */
+    fun openWith(amountMinor: Long, zone: ZoneId = ZoneId.systemDefault()): String = db.tx {
+        require(amountMinor >= 0)
+        var s = db.one("SELECT * FROM cash_sessions WHERE closed_at IS NULL")
+        if (s != null && s.str("opened_by_user_at") == null && Cuadre.localDate(s.str("opened_at")!!, zone) < Cuadre.today(zone)) {
+            val id = s.str("id")!!
+            db.exec("UPDATE cash_sessions SET closed_at=?, expected_minor=?, note='auto' WHERE id=?", Clock.iso(), expected(id), id); s = null
+        }
+        val now = Clock.iso()
+        if (s == null) { val id = open(amountMinor); db.exec("UPDATE cash_sessions SET opened_by_user_at=? WHERE id=?", now, id); return@tx id }
+        val id = s.str("id")!!; val delta = amountMinor - Cuadre.sumType(entries(id), "OPENING_FLOAT")
+        if (delta != 0L) ledger(id, "OPENING_FLOAT", delta, null, "apertura")
+        db.exec("UPDATE cash_sessions SET opening_float_minor=?, opened_by_user_at=COALESCE(opened_by_user_at, ?) WHERE id=?", amountMinor, now, id)
+        id
+    }
+
+    /** Everything the Cuadre de caja screen shows. Call on the DB dispatcher. */
+    fun cuadre(zone: ZoneId = ZoneId.systemDefault()): Cuadre.View {
+        val today = Cuadre.today(zone)
+        val from = today.atStartOfDay(zone).toInstant().toString(); val to = today.plusDays(1).atStartOfDay(zone).toInstant().toString()
+        val live = "NOT IN (SELECT id FROM sales WHERE kind='VOID' UNION SELECT original_sale_id FROM sales WHERE kind='VOID' AND original_sale_id IS NOT NULL)"
+        val mix = db.query("""SELECT p.method, SUM(p.amount_minor) a FROM payments p JOIN sales s ON s.id=p.sale_id
+                              WHERE s.created_at >= ? AND s.created_at < ? AND s.id $live GROUP BY p.method""", from, to)
+            .associate { it.str("method")!! to it.long("a")!! }
+        val tickets = db.scalarLong("SELECT COUNT(*) FROM sales s WHERE kind='SALE' AND s.created_at >= ? AND s.created_at < ? AND s.id $live", from, to)
+        val cur = db.one("SELECT * FROM cash_sessions WHERE closed_at IS NULL")
+        val lastClosed = db.one("SELECT * FROM cash_sessions WHERE closed_at IS NOT NULL AND counted_minor IS NOT NULL ORDER BY closed_at DESC LIMIT 1")
+            ?.takeIf { Cuadre.localDate(it.str("closed_at")!!, zone) == today }
+        val closedToday = lastClosed != null && (cur == null || cur.str("opened_by_user_at") == null)
+        val s = if (closedToday) lastClosed!! else cur
+        val drawer = s?.let { Cuadre.drawer(entries(it.str("id")!!)) } ?: Cuadre.Drawer(0, 0, 0, 0)
+        return Cuadre.View(
+            salesTotal = mix.values.sum(), byMethod = mix, tickets = tickets,
+            openedByUser = s?.str("opened_by_user_at") != null,
+            openedAt = s?.let { it.str("opened_by_user_at") ?: it.str("opened_at") },
+            sessionStartedBeforeToday = s?.str("opened_at")?.let { Cuadre.localDate(it, zone) < today } == true,
+            drawer = drawer,
+            closed = if (closedToday) Cuadre.Closed(s!!.str("closed_at")!!, s.long("expected_minor")!!, s.long("counted_minor")!!) else null)
+    }
     fun entries(session: String) = db.query("SELECT * FROM cash_ledger WHERE session_id=? ORDER BY created_at", session)
 }
 
