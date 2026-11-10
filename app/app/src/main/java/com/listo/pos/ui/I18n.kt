@@ -692,6 +692,16 @@ object I18n {
         "cq_print" to "Imprimir",
         "cq_share" to "Compartir",
         "cq_reopen" to "Abrir otra vez",
+        "cq_refunds_n" to "Devoluciones: %d", "cq_refunds_line" to "Devoluciones: %d · %s",
+        "cq_refunds_see" to "Toca para ver", "cq_refunds_hide" to "Toca para esconder",
+        "cq_net" to "Después de devoluciones", "cq_cash_refunds" to "Devoluciones en efectivo",
+        "cq_refunds_today" to "Devoluciones de hoy",
+        "cq_sale_encf" to "Venta %s", "cq_sale_at" to "Venta de las %s",
+        "cq_returned" to "Devolvió: %s", "cq_paid_back" to "Se devolvió %s", "cq_back_amount" to "%s %s",
+        "cq_by_CASH" to "en efectivo", "cq_by_CARD" to "a la tarjeta", "cq_by_TRANSFER" to "por transferencia", "cq_by_STORE_CREDIT" to "al crédito",
+        "cq_not_cash" to "No toca el efectivo de la caja.",
+        "cq_see_sale" to "Ver venta",
+        "cq_minus_refunds" to " − devoluciones en efectivo %s",
         "no_printer" to "Primero conecta una impresora en Menú › Impresora.",
     )
     val EN: Map<String, String> = hashMapOf(
@@ -1370,6 +1380,16 @@ object I18n {
         "cq_print" to "Print",
         "cq_share" to "Share",
         "cq_reopen" to "Open again",
+        "cq_refunds_n" to "Returns: %d", "cq_refunds_line" to "Returns: %d · %s",
+        "cq_refunds_see" to "Tap to see", "cq_refunds_hide" to "Tap to hide",
+        "cq_net" to "After returns", "cq_cash_refunds" to "Cash returns",
+        "cq_refunds_today" to "Today's returns",
+        "cq_sale_encf" to "Sale %s", "cq_sale_at" to "Sale at %s",
+        "cq_returned" to "Returned: %s", "cq_paid_back" to "Gave back %s", "cq_back_amount" to "%s %s",
+        "cq_by_CASH" to "in cash", "cq_by_CARD" to "to the card", "cq_by_TRANSFER" to "by transfer", "cq_by_STORE_CREDIT" to "to store credit",
+        "cq_not_cash" to "Doesn't touch the cash in the drawer.",
+        "cq_see_sale" to "See sale",
+        "cq_minus_refunds" to " − cash returns %s",
         "no_printer" to "First connect a printer in Menu › Printer.",
     )
 }

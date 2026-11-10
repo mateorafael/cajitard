@@ -49,18 +49,19 @@ class CuadreShotTest {
         return g.sales.checkout(CheckoutRequest("cq-${k++}", t, listOf(PaymentIn(method, t.totalMinor)), null, null, null))
     }
 
+    private val ids = mutableListOf<String>()
     private fun seed(v: AppVm) {
         val g = v.g!!; val names = v.catalog.items.map { it.name }
         at(8, 15); g.cash.openWith(1_000_00)
         val plan = listOf(Triple(0, 2L, "CASH"), Triple(1, 1L, "CASH"), Triple(2, 3L, "CARD"), Triple(3, 2L, "CASH"), Triple(4, 1L, "TRANSFER"),
             Triple(5, 4L, "CASH"), Triple(0, 1L, "CARD"), Triple(1, 2L, "CASH"), Triple(2, 1L, "CASH"), Triple(3, 3L, "TRANSFER"), Triple(4, 2L, "CASH"))
-        var first: String? = null
-        plan.forEachIndexed { i, (n, q, m) -> at(9 + i, (i * 13) % 60); val id = sell(v, names[n % names.size], q, m); if (first == null) first = id }
-        at(15, 40); g.sales.refund(first!!, "CASH", "cq-r")
+        ids.clear()
+        plan.forEachIndexed { i, (n, q, m) -> at(9 + i, (i * 13) % 60); ids += sell(v, names[n % names.size], q, m) }
+        at(15, 40); g.sales.refund(ids[0], "CASH", "cq-r")
     }
 
-    private fun shot(v: AppVm, name: String) {
-        rule.setContent { ListoTheme { CashScreen(v, poll = false) } }
+    private fun shot(v: AppVm, name: String, open: Boolean = false) {
+        rule.setContent { ListoTheme { CashScreen(v, poll = false, showRefunds = open) } }
         repeat(30) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(30) }; rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/$name")
     }
@@ -73,4 +74,9 @@ class CuadreShotTest {
         shot(v, "cuadre-3-cerrada-faltan.png")
     }
     @Config(qualifiers = "w411dp-h1400dp-xhdpi") @Test fun phone() { val v = vm(); seed(v); at(17, 30); shot(v, "cuadre-telefono.png") }
+
+    private fun seedRefunds(v: AppVm) { seed(v); at(16, 5); v.g!!.sales.refund(ids[2], "CARD", "cq-r2"); at(17, 30) }
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi") @Test fun refunds() { val v = vm(); seedRefunds(v); shot(v, "cuadre-devoluciones.png") }
+    @Config(qualifiers = "w1280dp-h1000dp-xhdpi") @Test fun refunds_open() { val v = vm(); seedRefunds(v); shot(v, "cuadre-devoluciones-abiertas.png", open = true) }
+    @Config(qualifiers = "w411dp-h2000dp-xhdpi") @Test fun refunds_phone() { val v = vm(); seedRefunds(v); shot(v, "cuadre-devoluciones-telefono.png", open = true) }
 }

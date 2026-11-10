@@ -383,13 +383,27 @@ class CashRepo(private val db: Db) {
         id
     }
 
+    /** Devoluciones (kind REFUND → nota de crédito E34) created in [fromUtc, toUtc), newest first, with the original sale. */
+    fun refunds(fromUtc: String, toUtc: String): List<Cuadre.Refund> =
+        db.query("""SELECT r.id, r.created_at, rq.encf, o.id oid, o.created_at oat, o.total_minor ototal, oq.encf oencf
+                    FROM sales r JOIN sales o ON o.id = r.original_sale_id
+                    LEFT JOIN e_cf_queue rq ON rq.sale_id = r.id LEFT JOIN e_cf_queue oq ON oq.sale_id = o.id
+                    WHERE r.kind='REFUND' AND r.created_at >= ? AND r.created_at < ? AND rq.voided_at IS NULL
+                    ORDER BY r.created_at DESC, r.id DESC""", fromUtc, toUtc).map { r ->
+            val id = r.str("id")!!
+            Cuadre.Refund(id, r.str("created_at")!!, r.str("encf"), r.str("oid")!!, r.str("oat")!!, r.str("oencf"), r.long("ototal") ?: 0,
+                db.query("SELECT description, qty_milli, unit, net_minor, itbis_minor FROM sale_lines WHERE sale_id=? ORDER BY line_no", id).map { l ->
+                    Cuadre.RefundLine(l.str("description") ?: "", -(l.long("qty_milli") ?: 0), l.str("unit"), -((l.long("net_minor") ?: 0) + (l.long("itbis_minor") ?: 0))) },
+                db.query("SELECT method, SUM(amount_minor) a FROM payments WHERE sale_id=? GROUP BY method", id).associate { it.str("method")!! to -(it.long("a") ?: 0) })
+        }
+
     /** Everything the Cuadre de caja screen shows. Call on the DB dispatcher. */
     fun cuadre(zone: ZoneId = ZoneId.systemDefault()): Cuadre.View {
         val today = Cuadre.today(zone)
         val from = today.atStartOfDay(zone).toInstant().toString(); val to = today.plusDays(1).atStartOfDay(zone).toInstant().toString()
         val live = "NOT IN (SELECT id FROM sales WHERE kind='VOID' UNION SELECT original_sale_id FROM sales WHERE kind='VOID' AND original_sale_id IS NOT NULL)"
         val mix = db.query("""SELECT p.method, SUM(p.amount_minor) a FROM payments p JOIN sales s ON s.id=p.sale_id
-                              WHERE s.created_at >= ? AND s.created_at < ? AND s.id $live GROUP BY p.method""", from, to)
+                              WHERE s.kind='SALE' AND s.created_at >= ? AND s.created_at < ? AND s.id $live GROUP BY p.method""", from, to)
             .associate { it.str("method")!! to it.long("a")!! }
         val tickets = db.scalarLong("SELECT COUNT(*) FROM sales s WHERE kind='SALE' AND s.created_at >= ? AND s.created_at < ? AND s.id $live", from, to)
         val cur = db.one("SELECT * FROM cash_sessions WHERE closed_at IS NULL")
@@ -399,7 +413,7 @@ class CashRepo(private val db: Db) {
         val s = if (closedToday) lastClosed!! else cur
         val drawer = s?.let { Cuadre.drawer(entries(it.str("id")!!)) } ?: Cuadre.Drawer(0, 0, 0, 0)
         return Cuadre.View(
-            salesTotal = mix.values.sum(), byMethod = mix, tickets = tickets,
+            salesTotal = mix.values.sum(), byMethod = mix, tickets = tickets, refunds = refunds(from, to),
             openedByUser = s?.str("opened_by_user_at") != null,
             openedAt = s?.let { it.str("opened_by_user_at") ?: it.str("opened_at") },
             sessionStartedBeforeToday = s?.str("opened_at")?.let { Cuadre.localDate(it, zone) < today } == true,

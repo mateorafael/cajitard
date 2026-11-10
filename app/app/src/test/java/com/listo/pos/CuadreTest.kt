@@ -51,7 +51,10 @@ class CuadreTest {
         assertEquals(Cuadre.Drawer(1_000_00, 800_00, 400_00, 0), v.drawer)
         assertEquals(1_000_00 + 800_00 - 400_00L, v.drawer.expected)
         assertEquals(cash.expected(cash.current()!!), v.drawer.expected)   // same as the ledger
-        assertEquals(650_00L, v.salesTotal)                                // 100+400+250+300 − 400 refund
+        assertEquals(1_050_00L, v.salesTotal)                              // sold: 100+400+250+300 (before returns)
+        assertEquals(mapOf("CASH" to 800_00L, "TRANSFER" to 250_00L), v.byMethod) // card 2 "Efectivo" = card 3 "ventas en efectivo"
+        assertEquals(v.byMethod["CASH"], v.drawer.cashSales)
+        assertEquals(400_00L, v.refundsTotal); assertEquals(650_00L, v.netTotal)
         at(9, 18); val r = cash.close(1_350_00, null)
         assertEquals(-50_00L, r.discrepancy)
         v = cash.cuadre(z)
@@ -91,5 +94,52 @@ class CuadreTest {
     @Test fun yesterdays_close_does_not_show_today() {
         at(8, 8); cash.openWith(0, z); cash.close(0, null)
         at(9, 8); cash.currentOrOpen(); assertFalse(cash.cuadre(z).isClosed)
+    }
+
+    fun cart2() = CartMath.totals(listOf(
+        CartLine("a", null, "Café", qtyMilli = 2000, unitPriceMinor = 75_00, taxClass = TaxClass.ITBIS_STANDARD, taxBp = fiscal.rateBp(TaxClass.ITBIS_STANDARD), priceIncludesTax = true),
+        CartLine("b", null, "Empanada", qtyMilli = 1000, unitPriceMinor = 50_00, taxClass = TaxClass.ITBIS_STANDARD, taxBp = fiscal.rateBp(TaxClass.ITBIS_STANDARD), priceIncludesTax = true)))
+
+    @Test fun refunds_list_has_time_original_sale_items_and_money() {
+        at(9, 9); cash.openWith(500_00, z)
+        val t = cart2(); val sale = sales.checkout(CheckoutRequest("s1", t, listOf(PaymentIn("CASH", t.totalMinor)), null, null, null))
+        at(9, 15, 42); val r = sales.refund(sale, "CASH", "r1")
+        val v = cash.cuadre(z)
+        assertEquals(1, v.refunds.size); val x = v.refunds.single()
+        assertEquals(r, x.saleId); assertEquals(sale, x.originalId); assertEquals(200_00L, x.originalTotal)
+        assertEquals(LocalDateTime.of(2026, 11, 9, 15, 42).atZone(z).toInstant().toString(), x.at)
+        assertEquals(listOf(Cuadre.RefundLine("Café", 2000, "UND", 150_00), Cuadre.RefundLine("Empanada", 1000, "UND", 50_00)), x.lines.map { it.copy(unit = "UND") })
+        assertEquals(mapOf("CASH" to 200_00L), x.payments); assertEquals(200_00L, x.amount)
+        assertEquals(Cuadre.Drawer(500_00, 200_00, 200_00, 0), v.drawer); assertEquals(500_00L, v.drawer.expected)
+        assertEquals(sales.sale(sale)!!.str("created_at"), x.originalAt)
+    }
+
+    @Test fun card_refund_is_listed_but_does_not_touch_the_cash() {
+        at(9, 9); cash.currentOrOpen(); val a = sell(300_00, "CARD"); sell(100_00)
+        at(9, 11); sales.refund(a, "CARD", "r1")
+        val v = cash.cuadre(z)
+        assertEquals(mapOf("CARD" to 300_00L), v.refunds.single().payments)
+        assertEquals(0L, v.drawer.cashRefunds); assertEquals(100_00L, v.drawer.expected)
+        assertEquals(400_00L, v.salesTotal); assertEquals(100_00L, v.netTotal)
+    }
+
+    @Test fun only_todays_refunds_newest_first_including_old_sales() {
+        at(8, 10); cash.currentOrOpen(); val old = sell(100_00); val oldToo = sell(50_00)
+        at(8, 18); sales.refund(oldToo, "CASH", "r-yesterday")
+        at(9, 9); val b = sell(200_00)
+        at(9, 10); sales.refund(old, "CASH", "r-old")              // a sale from yesterday returned today
+        at(9, 12); sales.refund(b, "CASH", "r-b")
+        val v = cash.cuadre(z)
+        assertEquals(listOf(b, old), v.refunds.map { it.originalId })
+        assertEquals(300_00L, v.refundsTotal); assertEquals(200_00L, v.salesTotal)
+    }
+
+    @Test fun anulada_in_the_window_is_not_a_devolucion_and_nets_out_of_cash_sales() {
+        at(9, 9); cash.openWith(100_00, z); val s1 = sell(300_00); sell(50_00)
+        at(9, 10); sales.voidInWindow(s1, "v1")
+        val v = cash.cuadre(z)
+        assertTrue(v.refunds.isEmpty()); assertEquals(50_00L, v.salesTotal)
+        assertEquals(Cuadre.Drawer(100_00, 50_00, 0, 0), v.drawer); assertEquals(150_00L, v.drawer.expected)
+        assertEquals(cash.expected(cash.current()!!), v.drawer.expected)
     }
 }

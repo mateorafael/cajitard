@@ -17,14 +17,27 @@ object Cuadre {
     }
     data class Closed(val closedAt: String, val expected: Long, val counted: Long) { val difference get() = difference(counted, expected) }
     data class View(
+        /** What was sold today (sales only, before returns) and how it was paid. */
         val salesTotal: Long, val byMethod: Map<String, Long>, val tickets: Long,
+        /** Today's devoluciones (notas de crédito E34), newest first. */
+        val refunds: List<Refund> = emptyList(),
         val openedByUser: Boolean, val openedAt: String?, val sessionStartedBeforeToday: Boolean,
         val drawer: Drawer, val closed: Closed?,
     ) {
         val isClosed get() = closed != null
+        val refundsTotal get() = refunds.sumOf { it.amount }
+        /** Sold minus returned. */
+        val netTotal get() = salesTotal - refundsTotal
         /** 1 = invite to open, 3 = ready to count and close, 0 = day done. Opening is optional: step 3 always works. */
         val activeStep get() = when { closed != null -> 0; !openedByUser -> 1; else -> 3 }
     }
+    /** One devolución: when, what had been sold, what came back and how the money went back. Amounts and quantities positive. */
+    data class Refund(
+        val saleId: String, val at: String, val encf: String?,
+        val originalId: String, val originalAt: String, val originalEncf: String?, val originalTotal: Long,
+        val lines: List<RefundLine>, val payments: Map<String, Long>,
+    ) { val amount get() = payments.values.sum() }
+    data class RefundLine(val description: String, val qtyMilli: Long, val unit: String?, val amount: Long)
     enum class Result { EXACT, OVER, SHORT }
 
     fun expected(opening: Long, cashSales: Long, cashRefunds: Long, other: Long = 0) = opening + cashSales - cashRefunds + other
@@ -35,7 +48,9 @@ object Cuadre {
     /** Splits a session's cash_ledger rows. CLOSING_ADJUSTMENT is the result of a count, not cash that should be there. */
     fun drawer(entries: List<Row>): Drawer {
         fun sum(t: String) = sumType(entries, t)
-        return Drawer(sum("OPENING_FLOAT"), sum("SALE_CASH"), -sum("REFUND_CASH"), sum("PAY_IN") + sum("PAY_OUT") + sum("SAFE_DROP"))
+        // An "anulada" (void inside the correction window) cancels its sale: net it out of sales, it isn't a devolución.
+        val voided = entries.filter { it.str("entry_type") == "REFUND_CASH" && it.str("reason") == "anulada" }.sumOf { it.long("amount_minor") ?: 0 }
+        return Drawer(sum("OPENING_FLOAT"), sum("SALE_CASH") + voided, -(sum("REFUND_CASH") - voided), sum("PAY_IN") + sum("PAY_OUT") + sum("SAFE_DROP"))
     }
     fun sumType(entries: List<Row>, type: String) = entries.filter { it.str("entry_type") == type }.sumOf { it.long("amount_minor") ?: 0 }
 

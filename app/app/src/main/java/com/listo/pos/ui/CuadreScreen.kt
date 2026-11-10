@@ -5,6 +5,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -64,11 +71,23 @@ object CuadreFmt {
         DateTimeFormatter.ofPattern(if (lang == "en") "EEE MMM d" else "EEE d 'de' MMM", loc(lang)).format(Instant.parse(iso).atZone(z))
 
     /** The small summary that is printed or shared: label/value pairs. */
-    fun summary(v: Cuadre.View, t: (String) -> String): List<Pair<String, String>> = buildList {
+    fun items(r: Cuadre.Refund) = r.lines.joinToString(", ") { "${it.description} × ${Money.formatQty(it.qtyMilli)}" }
+    fun paidBack(r: Cuadre.Refund, t: (String) -> String) = r.payments.entries.filter { it.value != 0L }
+        .joinToString(" + ") { t("cq_back_amount").format(Money.formatRd(it.value), t("cq_by_${it.key}")) }
+
+    fun summary(v: Cuadre.View, t: (String) -> String, lang: String = "es"): List<Pair<String, String>> = buildList {
         add(t("cq_step1") to Money.formatRd(v.drawer.opening))
         add(t("cq_step2") to Money.formatRd(v.salesTotal))
         listOf("CASH", "CARD", "TRANSFER", "STORE_CREDIT").forEach { m -> v.byMethod[m]?.takeIf { it != 0L }?.let { add("  " + t("pay_$m") to Money.formatRd(it)) } }
-        if (v.drawer.cashRefunds != 0L) add(t("cq_refunds") to Money.formatRd(-v.drawer.cashRefunds))
+        if (v.refunds.isNotEmpty()) {
+            add(t("cq_refunds_n").format(v.refunds.size) to "-" + Money.formatRd(v.refundsTotal))
+            v.refunds.sortedBy { it.at }.forEach { r ->
+                add("  " + time(r.at, lang) + " " + items(r) to "-" + Money.formatRd(r.amount))
+                r.payments.filter { it.value != 0L }.forEach { (m, a) -> add("    " + t("pay_$m") to "-" + Money.formatRd(a)) }
+            }
+            add(t("cq_net") to Money.formatRd(v.netTotal))
+        }
+        if (v.drawer.cashRefunds != 0L) add(t("cq_cash_refunds") to "-" + Money.formatRd(v.drawer.cashRefunds))
         if (v.drawer.other != 0L) add(t("cq_other") to Money.formatRd(v.drawer.other))
         val exp = v.closed?.expected ?: v.drawer.expected
         add(t("cq_should_have") to Money.formatRd(exp))
@@ -80,17 +99,18 @@ object CuadreFmt {
     fun resultText(diff: Long, t: (String) -> String) = when (Cuadre.result(diff)) {
         Cuadre.Result.EXACT -> t("cq_exact"); Cuadre.Result.OVER -> t("cq_over").format(Money.formatRd(diff)); Cuadre.Result.SHORT -> t("cq_short").format(Money.formatRd(-diff))
     }
-    fun shareText(v: Cuadre.View, t: (String) -> String, business: String?, dateLabel: String) =
-        (listOfNotNull(business, t("cq_title") + " · " + dateLabel, "") + summary(v, t).map { "${it.first}: ${it.second}" }).joinToString("\n")
+    fun shareText(v: Cuadre.View, t: (String) -> String, business: String?, dateLabel: String, lang: String = "es") =
+        (listOfNotNull(business, t("cq_title") + " · " + dateLabel, "") + summary(v, t, lang).map { "${it.first}: ${it.second}" }).joinToString("\n")
 }
 
 @Composable
-fun CashScreen(vm: AppVm, poll: Boolean = true) {
+fun CashScreen(vm: AppVm, poll: Boolean = true, showRefunds: Boolean = false) {
     val t = vm.t; val g = vm.g ?: return; val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     var view by remember { mutableStateOf<Cuadre.View?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     var reopen by remember { mutableStateOf(false) }       // after closing: "Abrir otra vez" shows step 1 again
     var msg by remember { mutableStateOf<String?>(null) }
+    var refundsOpen by remember { mutableStateOf(showRefunds) }
     LaunchedEffect(tick) {
         view = withContext(vm.dbx) { g.cash.cuadre() }
         if (poll) while (true) { delay(15_000); view = withContext(vm.dbx) { g.cash.cuadre() } }   // "Ventas en el día" stays live
@@ -108,7 +128,7 @@ fun CashScreen(vm: AppVm, poll: Boolean = true) {
             }
         }
         val step2: @Composable (Modifier) -> Unit = { m ->
-            StepCard(2, t("cq_step2"), false, done = closedView, m) { SalesStep(v, t) }
+            StepCard(2, t("cq_step2"), false, done = closedView, m) { SalesStep(v, t, refundsOpen) { refundsOpen = !refundsOpen } }
         }
         val step3: @Composable (Modifier) -> Unit = { m ->
             StepCard(3, t("cq_step3"), active == 3, done = closedView, m) {
@@ -116,7 +136,7 @@ fun CashScreen(vm: AppVm, poll: Boolean = true) {
                     onPrint = { scope.launch { msg = t("printing"); msg = runCatching { printCuadre(ctx, g, v, t, lang); t("printed") }.getOrElse { t("print_failed") + ": " + it.message } } },
                     onShare = { scope.launch {
                         val biz = withContext(vm.dbx) { g.settings.business()?.let { it.tradeName ?: it.legalName } }
-                        val text = CuadreFmt.shareText(v, t, biz, CuadreFmt.day(v.closed!!.closedAt, lang))
+                        val text = CuadreFmt.shareText(v, t, biz, CuadreFmt.day(v.closed!!.closedAt, lang), lang)
                         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), t("share"))) } },
                     onReopen = { reopen = true })
                 else CloseStep(v, t) { counted -> msg = null; reopen = false; act { g.cash.close(counted, null) } }
@@ -129,6 +149,9 @@ fun CashScreen(vm: AppVm, poll: Boolean = true) {
                 if (wide) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     step1(Modifier.weight(1f).fillMaxHeight()); step2(Modifier.weight(1f).fillMaxHeight()); step3(Modifier.weight(1f).fillMaxHeight())
                 } else { step1(Modifier.fillMaxWidth()); step2(Modifier.fillMaxWidth()); step3(Modifier.fillMaxWidth()) }
+                AnimatedVisibility(refundsOpen && v.refunds.isNotEmpty(), enter = fadeIn(tween(200)) + expandVertically(), exit = fadeOut(tween(150)) + shrinkVertically()) {
+                    RefundsSection(v, t, lang, wide) { vm.go(Screen.FacturaDetail(it)) }
+                }
                 msg?.let { Para(it, C.Warn) }
             }
         }
@@ -201,7 +224,7 @@ private fun OpenStep(v: Cuadre.View, closedView: Boolean, t: (String) -> String,
 }
 
 @Composable
-private fun SalesStep(v: Cuadre.View, t: (String) -> String) {
+private fun SalesStep(v: Cuadre.View, t: (String) -> String, open: Boolean, onToggle: () -> Unit) {
     BigAmount(Money.formatRd(v.salesTotal), C.PrimaryDark)
     Text(when (v.tickets) { 0L -> t("cq_no_sales"); 1L -> t("cq_sales_one"); else -> t("cq_sales_n").format(v.tickets) }, fontSize = 18.sp, color = C.Muted)
     val parts = listOf("CASH", "CARD", "TRANSFER", "STORE_CREDIT").mapNotNull { k -> v.byMethod[k]?.takeIf { it != 0L }?.let { k to it } }
@@ -211,6 +234,70 @@ private fun SalesStep(v: Cuadre.View, t: (String) -> String) {
             Text(t("pay_$k"), fontSize = 17.sp, color = if (k == "CASH") C.Ink else C.Muted, fontWeight = if (k == "CASH") FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
             Text(Money.formatRd(a), fontSize = 17.sp, style = PriceStyle, color = if (k == "CASH") C.Ink else C.Muted)
         } }
+    }
+    if (v.refunds.isNotEmpty()) {
+        val arrow by animateFloatAsState(if (open) 180f else 0f, tween(250), label = "arrow")
+        Surface(onClick = onToggle, shape = RoundedCornerShape(18.dp), color = RefundBg, border = BorderStroke(1.dp, Color(0xFFF6C9C4)),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics { contentDescription = t("cq_refunds_line").format(v.refunds.size, Money.formatRd(v.refundsTotal)) }) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.AutoMirrored.Rounded.Undo, null, tint = C.Danger, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(t("cq_refunds_n").format(v.refunds.size), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = C.Danger)
+                    Text(t(if (open) "cq_refunds_hide" else "cq_refunds_see"), fontSize = 15.sp, color = C.Muted)
+                }
+                Text("−" + Money.formatRd(v.refundsTotal), fontSize = 18.sp, style = PriceStyle, color = C.Danger)
+                Icon(Icons.Rounded.ExpandMore, null, tint = C.Danger, modifier = Modifier.size(28.dp).rotate(arrow))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Text(t("cq_net"), fontSize = 17.sp, color = C.Muted, modifier = Modifier.weight(1f))
+            Text(Money.formatRd(v.netTotal), fontSize = 17.sp, style = PriceStyle, color = C.Ink)
+        }
+    }
+}
+
+private val RefundBg = Color(0xFFFDF0EE)
+
+/** "Devoluciones de hoy": when, what had been sold, what came back, and how the money went back. */
+@Composable
+private fun RefundsSection(v: Cuadre.View, t: (String) -> String, lang: String, wide: Boolean, onOpenSale: (String) -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = C.Paper, shadowElevation = 1.dp, border = BorderStroke(1.dp, C.Line)) {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(52.dp).clip(CircleShape).background(RefundBg), contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, null, tint = C.Danger, modifier = Modifier.size(28.dp)) }
+                Spacer(Modifier.width(14.dp))
+                Text(t("cq_refunds_today"), fontSize = if (wide) 24.sp else 21.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f).semantics { heading() })
+                if (wide) Text("−" + Money.formatRd(v.refundsTotal), fontSize = 22.sp, style = PriceStyle, color = C.Danger)
+            }
+            if (!wide) Text("−" + Money.formatRd(v.refundsTotal), fontSize = 22.sp, style = PriceStyle, color = C.Danger)
+            v.refunds.forEachIndexed { i, r ->
+                if (i > 0) HorizontalDivider(color = C.Line)
+                RefundRow(r, t, lang, wide, onOpenSale)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RefundRow(r: Cuadre.Refund, t: (String) -> String, lang: String, wide: Boolean, onOpenSale: (String) -> Unit) {
+    val sale = (r.originalEncf?.let { t("cq_sale_encf").format(it) } ?: t("cq_sale_at").format(CuadreFmt.time(r.originalAt, lang))) +
+        " · " + Money.formatRd(r.originalTotal) + (if (Cuadre.localDate(r.originalAt, ZoneId.systemDefault()) != Cuadre.localDate(r.at, ZoneId.systemDefault()))
+            " · " + CuadreFmt.day(r.originalAt, lang) else "")
+    val info: @Composable ColumnScope.() -> Unit = {
+        Text(sale, fontSize = 17.sp, color = C.Muted)
+        Text(t("cq_returned").format(CuadreFmt.items(r)), fontSize = 18.sp, color = C.Ink, fontWeight = FontWeight.Medium, lineHeight = 24.sp)
+        Text(t("cq_paid_back").format(CuadreFmt.paidBack(r, t)), fontSize = 17.sp, color = if ((r.payments["CASH"] ?: 0) != 0L) C.Danger else C.Muted, fontWeight = FontWeight.SemiBold)
+        if ((r.payments["CASH"] ?: 0) == 0L) Text(t("cq_not_cash"), fontSize = 15.sp, color = C.Muted)
+    }
+    val time: @Composable () -> Unit = { Text(CuadreFmt.time(r.at, lang), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.Ink, style = PriceStyle) }
+    val see: @Composable (Modifier) -> Unit = { m -> OutlineBubble(t("cq_see_sale"), m) { onOpenSale(r.originalId) } }
+    if (wide) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Box(Modifier.width(130.dp)) { time() }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp), content = info)
+        see(Modifier.widthIn(min = 180.dp))
+    } else Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        time(); info(); see(Modifier.fillMaxWidth())
     }
 }
 
@@ -276,7 +363,7 @@ private suspend fun printCuadre(ctx: android.content.Context, g: com.listo.pos.G
         add(Block.Text(t("cq_title").uppercase(), align = 1, bold = true, big = true))
         add(Block.Text(CuadreFmt.day(v.closed?.closedAt ?: com.listo.pos.core.Clock.iso(), lang) + "  " + CuadreFmt.time(v.closed?.closedAt ?: com.listo.pos.core.Clock.iso(), lang), align = 1))
         add(Block.Rule)
-        CuadreFmt.summary(v, t).forEach { (l, r) -> add(Block.Pair2(l, r, bold = l == t("cq_result"))) }
+        CuadreFmt.summary(v, t, lang).forEach { (l, r) -> add(Block.Pair2(l, r, bold = l == t("cq_result"))) }
         add(Block.Cut)
     }
     BluetoothSppTransport(ctx).send(addr, enc.encode(blocks))
