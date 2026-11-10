@@ -79,16 +79,18 @@ class CatalogImportTest {
         org.junit.Assume.assumeTrue(real.exists())
         val dir = app.getExternalFilesDir("import")!!.apply { mkdirs() }
         real.copyTo(File(dir, real.name), overwrite = true)
-        val v = AppVm(app); until("import") { v.g != null && v.catalog.items.size == 40 && !v.importing }
+        val v = AppVm(app); until("import") { v.g != null && v.catalog.items.size == 44 && !v.importing }
         val g = v.g!!
         assertEquals(listOf("De la casa", "Clásicos", "Sangrías", "Martinis", "Tónicas", "Mojitos", "Frozen", "Sin alcohol"), v.catalog.categories.map { it.name })
-        assertEquals(setOf("Fresa Frozen", "Limonada Frozen", "Chinola Frozen", "Piña Frozen"),
+        assertEquals(setOf("Fresa virgen", "Limonada virgen", "Chinola virgen", "Piña virgen"),
             v.catalog.items.filter { it.categoryId == v.catalog.categories.first { c -> c.name == "Sin alcohol" }.id }.map { it.name }.toSet())
         assertTrue(v.catalog.items.all { it.image != null && File(it.image!!).exists() && !it.priceIncludesTax })
         // menu prices are before ITBIS; the 18% goes on top at checkout
-        assertEquals(34, v.catalog.items.count { it.priceMinor == 30000L }); assertEquals(6, v.catalog.items.count { it.priceMinor == 35000L })
+        assertEquals(34, v.catalog.items.count { it.priceMinor == 30000L }); assertEquals(6, v.catalog.items.count { it.priceMinor == 35000L }); assertEquals(4, v.catalog.items.count { it.priceMinor == 25000L })
+        val frozen = v.catalog.categories.first { it.name == "Frozen" }.id
+        assertEquals(7, v.catalog.items.count { it.categoryId == frozen }); assertTrue(v.catalog.items.filter { it.categoryId == frozen }.all { it.priceMinor == 30000L })
         assertTrue(File(dir, real.name + ".importado").exists()); assertFalse(File(dir, real.name).exists())
-        assertEquals(40L, g.db.scalarLong("SELECT COUNT(DISTINCT sku) FROM items WHERE sku LIKE 'MNN-%'"))
+        assertEquals(44L, g.db.scalarLong("SELECT COUNT(DISTINCT sku) FROM items WHERE sku LIKE 'MNN-%'"))
         rule.setContent { Router(v) }; idle()
         rule.onRoot().captureRoboImage("$out/import-carpetas.png")
         v.selectedCat = v.catalog.categories.first { it.name == "De la casa" }.id; idle()
