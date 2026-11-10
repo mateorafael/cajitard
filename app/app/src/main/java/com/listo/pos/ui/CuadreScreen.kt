@@ -53,7 +53,7 @@ import com.listo.pos.core.Money
 import com.listo.pos.data.Cuadre
 import com.listo.pos.print.Block
 import com.listo.pos.print.BluetoothSppTransport
-import com.listo.pos.print.EscPos
+import com.listo.pos.print.PrintJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -374,8 +374,8 @@ private fun ClosedStep(v: Cuadre.View, t: (String) -> String, lang: String, onPr
 private suspend fun printCuadre(ctx: android.content.Context, g: com.listo.pos.Graph, v: Cuadre.View, t: (String) -> String, lang: String) = withContext(Dispatchers.IO) {
     val addr = g.settings.get("printer.address") ?: error(t("no_printer"))
     val paper = g.settings.get("printer.paper")?.toIntOrNull() ?: 58
+    val jobLang = PrintJob.lang(g.settings.get("printer.name"), paper, g.settings.get("printer.lang"))
     val biz = g.settings.business()?.let { it.tradeName ?: it.legalName }
-    val enc = EscPos(paper)
     val blocks = buildList<Block> {
         biz?.let { add(Block.Text(it, align = 1, bold = true)) }
         add(Block.Text(t("cq_title").uppercase(), align = 1, bold = true, big = true))
@@ -384,5 +384,5 @@ private suspend fun printCuadre(ctx: android.content.Context, g: com.listo.pos.G
         CuadreFmt.summary(v, t, lang).forEach { (l, r) -> add(Block.Pair2(l, r, bold = l == t("cq_result"))) }
         add(Block.Cut)
     }
-    BluetoothSppTransport(ctx).send(addr, enc.encode(blocks))
+    BluetoothSppTransport(ctx).send(addr, PrintJob.encode(blocks, paper, jobLang))
 }

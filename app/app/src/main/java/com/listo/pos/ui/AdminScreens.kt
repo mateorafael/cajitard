@@ -278,14 +278,16 @@ fun PrinterScreen(vm: AppVm) {
     var addr by remember { mutableStateOf<String?>(null) }; var paper by remember { mutableStateOf(58) }
     var msg by remember { mutableStateOf<String?>(null) }
     fun refresh() { devices = runCatching { BluetoothSppTransport(ctx).paired() }.getOrElse { msg = t("bt_permission"); emptyList() } }
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) refresh() else msg = t("bt_permission") }
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted[Manifest.permission.BLUETOOTH_CONNECT] != false) refresh() else msg = t("bt_permission")
+    }
     val logoPick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         scope.launch { withContext(vm.dbx) { ctx.contentResolver.openInputStream(uri)?.use { i -> File(ctx.filesDir, "logo.png").outputStream().use { i.copyTo(it) } } }; msg = t("saved") }
     }
     LaunchedEffect(Unit) {
         withContext(vm.dbx) { g.settings.get("printer.address") to (g.settings.get("printer.paper")?.toIntOrNull() ?: 58) }.let { addr = it.first; paper = it.second }
-        if (Build.VERSION.SDK_INT >= 31) perm.launch(Manifest.permission.BLUETOOTH_CONNECT) else refresh()
+        if (Build.VERSION.SDK_INT >= 31) perm.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)) else refresh()
     }
     Column(Modifier.fillMaxSize()) {
         BackBar(t("printer"), t("back"), vm::back)
@@ -294,10 +296,24 @@ fun PrinterScreen(vm: AppVm) {
             Section(t("paired_printers"))
             if (devices.isEmpty()) Para(t("no_paired"), C.Muted)
             devices.forEach { d -> BubbleButton(d.name, Modifier.fillMaxWidth().padding(vertical = 3.dp), color = if (addr == d.address) C.Ok else C.Muted, sub = d.address) {
-                addr = d.address; vm.io { settings.set("printer.address", d.address) } } }
+                addr = d.address
+                val label = PrintJob.isLabelPrinter(d.name)
+                if (label) paper = 108
+                vm.io {
+                    settings.set("printer.address", d.address)
+                    settings.set("printer.name", d.name)
+                    if (label) { settings.set("printer.paper", "108"); settings.set("printer.lang", PrintJob.LANG_ZPL) }
+                }
+            } }
             Section(t("paper"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(58, 80).forEach { p -> BubbleButton("$p mm", Modifier.weight(1f), color = if (paper == p) C.Primary else C.Chip, textColor = if (paper == p) androidx.compose.ui.graphics.Color.White else C.Ink) { paper = p; vm.io { settings.set("printer.paper", p.toString()) } } }
+                listOf(58, 80, 108).forEach { p -> BubbleButton(if (p == 108) "4\"" else "$p mm", Modifier.weight(1f), color = if (paper == p) C.Primary else C.Chip, textColor = if (paper == p) androidx.compose.ui.graphics.Color.White else C.Ink) {
+                    paper = p
+                    vm.io {
+                        settings.set("printer.paper", p.toString())
+                        if (p >= 100) settings.set("printer.lang", PrintJob.LANG_ZPL)
+                    }
+                } }
             }
             Section(t("logo"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -307,10 +323,11 @@ fun PrinterScreen(vm: AppVm) {
             BubbleButton("🖨 " + t("test_print"), Modifier.fillMaxWidth().padding(top = 12.dp), enabled = addr != null) {
                 msg = t("printing")
                 scope.launch { msg = runCatching { withContext(vm.dbx) {
-                    val e = EscPos(paper)
+                    val name = devices.firstOrNull { it.address == addr }?.name
+                    val jobLang = PrintJob.lang(name, paper, if (paper >= 100) PrintJob.LANG_ZPL else null)
                     val blocks = listOfNotNull<Block>(ReceiptLoader.logo(ctx, paper), Block.Text("CajitaRD", 1, true, true), Block.Text("Prueba de impresión / Test print", 1),
                         Block.Text("ñ á é í ó ú ¿ ¡ RD$", 1), Block.Rule, Block.Pair2("ITBIS 18%", "18.00"), Block.Qr("https://dgii.gov.do"), Block.Cut)
-                    BluetoothSppTransport(ctx).send(addr!!, e.encode(blocks)) }; t("printed") }.getOrElse { t("print_failed") + ": " + it.message } }
+                    BluetoothSppTransport(ctx).send(addr!!, PrintJob.encode(blocks, paper, jobLang)) }; t("printed") }.getOrElse { t("print_failed") + ": " + it.message } }
             }
             msg?.let { Para(it, C.Warn) }
         }
