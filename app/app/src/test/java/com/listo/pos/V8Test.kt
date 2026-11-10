@@ -114,7 +114,7 @@ class V8Test {
         rule.onNodeWithText("Editar productos").assertExists(); rule.onNodeWithText("Cuadre de caja").assertExists()
         rule.onRoot().captureRoboImage("$out/v8-menu.png")
         v.go(Screen.Taxes); idle()
-        rule.onNodeWithText("Precio con ITBIS incluido (18%)").assertExists()
+        rule.onNodeWithText("Lo escoges en cada producto").assertExists()
         rule.onNodeWithText("Cambiar tasa", substring = true).assertDoesNotExist()
         rule.onRoot().captureRoboImage("$out/v8-impuestos.png")
     }
