@@ -46,7 +46,7 @@ object ReceiptLoader {
     fun logo(ctx: Context, paperMm: Int): Block.Raster? {
         val f = File(ctx.filesDir, "logo.png"); if (!f.exists()) return null
         val src = BitmapFactory.decodeFile(f.path) ?: return null
-        val maxW = when { paperMm >= 100 -> 512; paperMm >= 80 -> 384; else -> 256 }
+        val maxW = PrintJob.logoMaxPx(paperMm)
         val w = minOf(maxW, src.width) / 8 * 8; val h = (src.height * w.toFloat() / src.width).toInt().coerceAtLeast(1)
         val bm = android.graphics.Bitmap.createScaledBitmap(src, w, h, true)
         val px = IntArray(w * h); bm.getPixels(px, 0, w, 0, 0, w, h)

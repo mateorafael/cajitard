@@ -12,6 +12,8 @@ object PrintJob {
     fun preferBle(name: String?): Boolean =
         isLabelPrinter(name) || name.orEmpty().contains("BLE", ignoreCase = true)
 
+    fun logoMaxPx(paperMm: Int): Int = 64
+
     fun lang(deviceName: String?, paperMm: Int, saved: String?): String {
         val s = saved?.lowercase()?.trim()
         if (s == LANG_ZPL || s == LANG_ESC) return s

@@ -47,6 +47,14 @@ class PrintTest {
         assertEquals(EscPos(58).encode(blocks).toList(), esc.toList())
     }
 
+    @Test fun label_text_is_at_least_size_10_and_logo_is_small() {
+        assertEquals(64, PrintJob.logoMaxPx(108))
+        assertEquals(64, PrintJob.logoMaxPx(58))
+        val job = String(PrintJob.encode(listOf(Block.Text("Hola")), 108, PrintJob.LANG_ZPL), Charsets.ISO_8859_1)
+        assertTrue(job.contains("\"4\",0,2,2") || job.contains("\"5\",0,2,2"))
+        assertTrue(job.contains("^A0N,80,80") || job.contains("^CF0,80,80"))
+    }
+
     @Test fun zpl_strips_caret_so_commands_cannot_be_injected() {
         val zpl = String(PrintJob.encode(listOf(Block.Text("a^FDbomb^FS")), 108, PrintJob.LANG_ZPL), Charsets.UTF_8)
         assertFalse(zpl.contains("^FDbomb"))

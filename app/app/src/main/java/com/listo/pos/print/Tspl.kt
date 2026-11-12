@@ -10,7 +10,7 @@ class Tspl(val paperMm: Int) {
 
     fun encode(blocks: List<Block>): ByteArray {
         val sb = StringBuilder()
-        sb.append("SIZE $widthMm mm, 150 mm\r\n")
+        sb.append("SIZE $widthMm mm, 250 mm\r\n")
         sb.append("GAP 3 mm, 0\r\n")
         sb.append("DIRECTION 1\r\n")
         sb.append("CLS\r\n")
@@ -18,14 +18,14 @@ class Tspl(val paperMm: Int) {
         fun q(s: String) = s.replace("\"", "'").replace("^", " ").replace("\r", " ").replace("\n", " ")
         for (bl in blocks) when (bl) {
             is Block.Text -> {
-                val font = if (bl.big) "4" else "3"
-                sb.append("TEXT 24,$y,\"$font\",0,1,1,\"${q(bl.text.take(42))}\"\r\n")
-                y += if (bl.big) 48 else 32
+                val font = if (bl.big) "5" else "4"
+                sb.append("TEXT 24,$y,\"$font\",0,2,2,\"${q(bl.text.take(28))}\"\r\n")
+                y += if (bl.big) 80 else 64
             }
             is Block.Pair2 -> {
-                sb.append("TEXT 24,$y,\"3\",0,1,1,\"${q(bl.left.take(28))}\"\r\n")
-                sb.append("TEXT 520,$y,\"3\",0,1,1,\"${q(bl.right.take(12))}\"\r\n")
-                y += 32
+                sb.append("TEXT 24,$y,\"4\",0,2,2,\"${q(bl.left.take(18))}\"\r\n")
+                sb.append("TEXT 480,$y,\"4\",0,2,2,\"${q(bl.right.take(10))}\"\r\n")
+                y += 64
             }
             Block.Rule -> { sb.append("BAR 24,$y,${(widthMm * 8) - 48},3\r\n"); y += 16 }
             is Block.Qr -> { sb.append("QRCODE 24,$y,L,5,A,0,\"${q(bl.data)}\"\r\n"); y += 180 }

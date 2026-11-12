@@ -14,13 +14,13 @@ class Zpl(val paperMm: Int) {
         val body = StringBuilder()
         var y = 24
         fun esc(s: String) = s.replace("^", " ").replace("~", " ").replace("\\", " ")
-        fun textLine(s: String) {
-            body.append("^FO$margin,$y^FD${esc(s)}^FS")
-            y += 36
+        fun textLine(s: String, h: Int = 80) {
+            body.append("^FO$margin,$y^A0N,$h,$h^FD${esc(s)}^FS")
+            y += h + 12
         }
         for (bl in blocks) when (bl) {
-            is Block.Text -> textLine(bl.text)
-            is Block.Pair2 -> textLine("${bl.left}  ${bl.right}")
+            is Block.Text -> textLine(bl.text, if (bl.big) 96 else 80)
+            is Block.Pair2 -> textLine("${bl.left}  ${bl.right}", if (bl.bold) 96 else 80)
             Block.Rule -> { body.append("^FO$margin,$y^GB${widthDots - margin * 2},2,2^FS"); y += 16 }
             is Block.Qr -> {
                 val mod = bl.module.coerceIn(2, 10)
