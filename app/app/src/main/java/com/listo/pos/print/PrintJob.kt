@@ -12,7 +12,10 @@ object PrintJob {
     fun preferBle(name: String?): Boolean =
         isLabelPrinter(name) || name.orEmpty().contains("BLE", ignoreCase = true)
 
-    fun logoMaxPx(paperMm: Int): Int = 64
+    fun logoMaxPx(paperMm: Int, lang: String? = null): Int =
+        if (lang == LANG_ZPL || paperMm >= 100) 128
+        else if (paperMm >= 80) 384
+        else 256
 
     fun lang(deviceName: String?, paperMm: Int, saved: String?): String {
         val s = saved?.lowercase()?.trim()

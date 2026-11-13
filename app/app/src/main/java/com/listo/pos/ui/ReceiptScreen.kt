@@ -43,10 +43,10 @@ object ReceiptLoader {
             g.settings.get("receipt.footer"), s.long("tip_minor") ?: 0)
     }
 
-    fun logo(ctx: Context, paperMm: Int): Block.Raster? {
+    fun logo(ctx: Context, paperMm: Int, lang: String? = null): Block.Raster? {
         val f = File(ctx.filesDir, "logo.png"); if (!f.exists()) return null
         val src = BitmapFactory.decodeFile(f.path) ?: return null
-        val maxW = PrintJob.logoMaxPx(paperMm)
+        val maxW = PrintJob.logoMaxPx(paperMm, lang)
         val w = minOf(maxW, src.width) / 8 * 8; val h = (src.height * w.toFloat() / src.width).toInt().coerceAtLeast(1)
         val bm = android.graphics.Bitmap.createScaledBitmap(src, w, h, true)
         val px = IntArray(w * h); bm.getPixels(px, 0, w, 0, 0, w, h)
@@ -60,7 +60,7 @@ object ReceiptLoader {
         val paper = g.settings.get("printer.paper")?.toIntOrNull() ?: 58
         val lang = PrintJob.lang(g.settings.get("printer.name"), paper, g.settings.get("printer.lang"))
         val cols = if (paper >= 80) 48 else 32
-        val bytes = PrintJob.encode(ReceiptRenderer.blocks(load(g, saleId, es), cols, es, logo(ctx, paper)), paper, lang)
+        val bytes = PrintJob.encode(ReceiptRenderer.blocks(load(g, saleId, es), cols, es, logo(ctx, paper, lang)), paper, lang)
         BluetoothSppTransport(ctx).send(addr, bytes)
         g.ecf.markDelivered(saleId)   // the customer has the signed RI: a later correction needs a Nota de Crédito
     }

@@ -2,38 +2,48 @@ package com.listo.pos.print
 
 /** TSPL for Rongta/TSC-class label printers (what RLabel uses on mobile). */
 class Tspl(val paperMm: Int) {
-    private val widthMm = when {
-        paperMm >= 100 -> 104
-        paperMm >= 80 -> 80
-        else -> 58
-    }
+    private val widthMm = Label.widthMm(paperMm)
+    private val widthDots = Label.widthDotsTspl(paperMm)
 
     fun encode(blocks: List<Block>): ByteArray {
-        val sb = StringBuilder()
-        sb.append("SIZE $widthMm mm, 250 mm\r\n")
-        sb.append("GAP 3 mm, 0\r\n")
-        sb.append("DIRECTION 1\r\n")
-        sb.append("CLS\r\n")
+        val body = StringBuilder()
         var y = 20
         fun q(s: String) = s.replace("\"", "'").replace("^", " ").replace("\r", " ").replace("\n", " ")
+        fun textAt(x: Int, font: String, s: String) {
+            body.append("TEXT $x,$y,\"$font\",0,1,1,\"${q(s)}\"\r\n")
+        }
         for (bl in blocks) when (bl) {
             is Block.Text -> {
-                val font = if (bl.big) "5" else "4"
-                sb.append("TEXT 24,$y,\"$font\",0,2,2,\"${q(bl.text.take(28))}\"\r\n")
-                y += if (bl.big) 80 else 64
+                val font = if (bl.big) Label.TSPL_BIG else Label.TSPL_BODY
+                val step = (if (bl.big) Label.TSPL_BIG_H else Label.TSPL_BODY_H) + Label.PAD
+                for (line in Label.wrap(bl.text, Label.chars(widthDots, if (bl.big) Label.TSPL_BIG_W else Label.TSPL_BODY_W))) {
+                    textAt(Label.MARGIN, font, line)
+                    y += step
+                }
             }
             is Block.Pair2 -> {
-                sb.append("TEXT 24,$y,\"4\",0,2,2,\"${q(bl.left.take(18))}\"\r\n")
-                sb.append("TEXT 480,$y,\"4\",0,2,2,\"${q(bl.right.take(10))}\"\r\n")
-                y += 64
+                val (lefts, rx, right) = Label.pairLines(bl.left, bl.right, widthDots)
+                val step = Label.TSPL_BODY_H + Label.PAD
+                lefts.forEachIndexed { i, line ->
+                    textAt(Label.MARGIN, Label.TSPL_BODY, line)
+                    if (i == 0) textAt(rx, Label.TSPL_BODY, right)
+                    y += step
+                }
             }
-            Block.Rule -> { sb.append("BAR 24,$y,${(widthMm * 8) - 48},3\r\n"); y += 16 }
-            is Block.Qr -> { sb.append("QRCODE 24,$y,L,5,A,0,\"${q(bl.data)}\"\r\n"); y += 180 }
+            Block.Rule -> { body.append("BAR ${Label.MARGIN},$y,${widthDots - Label.MARGIN * 2},3\r\n"); y += 16 }
+            is Block.Qr -> { body.append("QRCODE ${Label.MARGIN},$y,L,5,A,0,\"${q(bl.data)}\"\r\n"); y += 180 }
             is Block.Raster -> y += bl.heightPx + 8
             Block.Feed -> y += 40
             Block.Cut -> {}
         }
-        sb.append("PRINT 1,1\r\n")
-        return sb.toString().toByteArray(Charsets.ISO_8859_1)
+        val lengthMm = ((y + 40 + 7) / 8).coerceAtLeast(40)
+        return buildString {
+            append("SIZE $widthMm mm, $lengthMm mm\r\n")
+            append("GAP 3 mm, 0\r\n")
+            append("DIRECTION 1\r\n")
+            append("CLS\r\n")
+            append(body)
+            append("PRINT 1,1\r\n")
+        }.toByteArray(Charsets.ISO_8859_1)
     }
 }

@@ -2,7 +2,9 @@ package com.listo.pos
 
 import com.listo.pos.print.Block
 import com.listo.pos.print.EscPos
+import com.listo.pos.print.Label
 import com.listo.pos.print.PrintJob
+import com.listo.pos.print.Tspl
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -47,12 +49,62 @@ class PrintTest {
         assertEquals(EscPos(58).encode(blocks).toList(), esc.toList())
     }
 
-    @Test fun label_text_is_at_least_size_10_and_logo_is_small() {
-        assertEquals(64, PrintJob.logoMaxPx(108))
-        assertEquals(64, PrintJob.logoMaxPx(58))
-        val job = String(PrintJob.encode(listOf(Block.Text("Hola")), 108, PrintJob.LANG_ZPL), Charsets.ISO_8859_1)
-        assertTrue(job.contains("\"4\",0,2,2") || job.contains("\"5\",0,2,2"))
-        assertTrue(job.contains("^A0N,80,80") || job.contains("^CF0,80,80"))
+    @Test fun logo_is_small_only_on_label_printers() {
+        assertEquals(128, PrintJob.logoMaxPx(108))
+        assertEquals(128, PrintJob.logoMaxPx(58, PrintJob.LANG_ZPL))
+        assertEquals(256, PrintJob.logoMaxPx(58))
+        assertEquals(256, PrintJob.logoMaxPx(58, PrintJob.LANG_ESC))
+        assertEquals(384, PrintJob.logoMaxPx(80))
+        assertEquals(384, PrintJob.logoMaxPx(80, PrintJob.LANG_ESC))
+        assertEquals(128, PrintJob.logoMaxPx(80, PrintJob.LANG_ZPL))
+    }
+
+    @Test fun label_text_is_readable_middle_size() {
+        val job = String(
+            PrintJob.encode(listOf(Block.Text("Hola"), Block.Text("Titulo", 1, true, true)), 108, PrintJob.LANG_ZPL),
+            Charsets.ISO_8859_1,
+        )
+        assertTrue(job.contains("\"4\",0,1,1"))
+        assertTrue(job.contains("\"5\",0,1,1"))
+        assertFalse(job.contains(",0,2,2"))
+        assertTrue(job.contains("^CI28"))
+        assertTrue(job.contains("^A0N,34,34"))
+        assertTrue(job.contains("^A0N,48,48"))
+        assertFalse(job.contains("^A0N,80,80"))
+    }
+
+    @Test fun wrap_breaks_on_spaces() {
+        assertEquals(listOf("Electric Margarita", "con alcohol"), Label.wrap("Electric Margarita con alcohol", 20))
+        assertEquals(listOf("Hola"), Label.wrap("Hola", 20))
+    }
+
+    @Test fun long_names_wrap_instead_of_being_cut() {
+        val name = "Electric Margarita con alcohol"
+        val job = String(
+            PrintJob.encode(listOf(Block.Text(name), Block.Pair2("1 $name", "300.00")), 108, PrintJob.LANG_ZPL),
+            Charsets.ISO_8859_1,
+        )
+        assertTrue(job.contains("Electric"))
+        assertTrue(job.contains("Margarita"))
+        assertTrue(job.contains("alcohol"))
+        assertFalse(job.contains("Electric Margari\"")) // old 18-char cut
+        assertEquals(2, Regex("300\\.00").findAll(job).count()) // once TSPL, once ZPL
+        val tspl = job.substringBefore("^XA")
+        // pair left wraps to a second TEXT line; price only on the first
+        assertTrue(tspl.split("\"alcohol\"").size >= 2 || tspl.contains("alcohol"))
+        val pairRight = Regex("""TEXT (\d+),\d+,"4",0,1,1,"300.00"""").find(tspl)!!
+        val rightX = pairRight.groupValues[1].toInt()
+        assertTrue(rightX > 400)
+        assertTrue(rightX + 6 * 24 <= 832 - 24)
+    }
+
+    @Test fun label_length_grows_with_content() {
+        val short = String(Tspl(108).encode(listOf(Block.Text("Hola"))), Charsets.ISO_8859_1)
+        val long = String(Tspl(108).encode(List(20) { Block.Text("Linea $it") } + Block.Qr("https://dgii.gov.do")), Charsets.ISO_8859_1)
+        val shortMm = Regex("""SIZE 104 mm, (\d+) mm""").find(short)!!.groupValues[1].toInt()
+        val longMm = Regex("""SIZE 104 mm, (\d+) mm""").find(long)!!.groupValues[1].toInt()
+        assertTrue("$shortMm < $longMm", shortMm < longMm)
+        assertTrue(shortMm >= 40)
     }
 
     @Test fun zpl_strips_caret_so_commands_cannot_be_injected() {
