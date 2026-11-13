@@ -1,0 +1,60 @@
+package com.listo.pos
+
+import android.app.Application
+import android.os.Looper
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.listo.pos.sub.SubStore
+import com.listo.pos.sub.SubView
+import com.listo.pos.ui.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Screens for the Suscripción feature (written to /workspace/listo-pos/screens/). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w1024dp-h640dp-xhdpi")
+class SubScreenshotTest {
+    @get:Rule val rule = createComposeRule()
+    private val out = "/workspace/listo-pos/screens"
+    private val D = 86_400_000L
+    private val NOW = 1_800_000_000_000L
+
+    private fun vm(): AppVm {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        Graph.reset(); Graph.get(app).catalog.loadDemo()
+        val vm = AppVm(app)
+        repeat(200) { if (vm.g != null && vm.catalog.items.size == 6) return vm; shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }
+        error("vm not ready")
+    }
+    /** What the relay would answer (the screen refreshes on open, so the fake relay answers the same thing). */
+    private fun v(state: String, periodEnd: Long?, grace: Long?, pay: Boolean = true, manage: Boolean = false, cancel: Boolean = false) =
+        """{"rnc":"131234567","name":"Colmado La Esquina SRL","state":"$state","period_end":${periodEnd ?: "null"},"grace_ends":${grace ?: "null"},"cancel_at_period_end":$cancel,"can_manage":$manage,"enforce":true,"payments_available":$pay,"grace_days":5,"offline_days":7,""" +
+        """"prices":{"currency":"dop","monthly":{"amount_cents":149000},"annual":{"amount_cents":1490000}}}"""
+    private fun set(vm: AppVm, json: String, now: Long = NOW) {
+        vm.clock = { now }
+        val st = SubStore(vm.g!!.settings); st.saveOk(json, now - 3_600_000); st.touch(now); st.saveManual("131234567", "Colmado La Esquina SRL"); vm.subSnap = st.load()
+        vm.subClientFactory = { com.listo.pos.sub.SubClient("https://relay.test", object : com.listo.pos.sub.SubProof { override fun token(rnc: String) = "$rnc.x"; override fun certDerB64(): String? = null; override fun sign(msg: ByteArray): ByteArray? = null }) { _, _, _, _ -> json } }
+    }
+    private fun settle() { rule.waitForIdle(); repeat(10) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(40) }; rule.waitForIdle() }
+    private fun fill(vm: AppVm) { val it = vm.catalog.items.associateBy { it.name }; vm.addItem(it.getValue("Café")); vm.addItem(it.getValue("Empanada")) }
+
+    @Test fun s1_menu_tile_with_badge() { val vm = vm(); set(vm, v("expired", NOW - 2 * D, NOW + 3 * D)); rule.setContent { ListoTheme { MenuScreen(vm) } }; settle(); rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0); settle(); rule.onRoot().captureRoboImage("$out/sub-1-menu.png") }
+    @Test fun s2_subscription_none() { val vm = vm(); set(vm, v("none", null, NOW + 365 * D, pay = false)); rule.setContent { ListoTheme { SubscriptionScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-2-suscripcion-sin-pagar.png") }
+    @Test fun s3_subscription_active() { val vm = vm(); set(vm, v("active", NOW + 21 * D, NOW + 26 * D, manage = true)); rule.setContent { ListoTheme { SubscriptionScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-3-suscripcion-activa.png") }
+    @Test fun s4_subscription_free() { val vm = vm(); set(vm, v("free", null, null)); rule.setContent { ListoTheme { SubscriptionScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-4-gratis-para-siempre.png") }
+    @Test fun s5_red_banner_on_sales_screen() { val vm = vm(); fill(vm); set(vm, v("expired", NOW - 2 * D, NOW + 3 * D)); rule.setContent { ListoTheme { PosScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-5-banner-rojo-ventas.png") }
+    @Test fun s6_red_banner_in_subscription() { val vm = vm(); set(vm, v("past_due", null, NOW + 3 * D + 3_600_000)); rule.setContent { ListoTheme { SubscriptionScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-6-banner-rojo-suscripcion.png") }
+    @Test fun s7_launch_prompt() { val vm = vm(); set(vm, v("expired", NOW - 4 * D, NOW + 1 * D)); vm.subLaunchPrompt = true; rule.setContent { ListoTheme { PosScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-7-aviso-al-abrir.png") }
+    @Test fun s8_block_screen_at_zero() { val vm = vm(); set(vm, v("expired", NOW - 6 * D, NOW - D)); rule.setContent { ListoTheme { SubBlockScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-8-bloqueo-0-dias.png") }
+    @Test fun s9_offline_block() { val vm = vm(); vm.clock = { NOW + 9 * D }; val st = SubStore(vm.g!!.settings); st.saveOk(v("active", NOW + 60 * D, NOW + 65 * D), NOW); st.touch(NOW + 9 * D); vm.subSnap = st.load(); rule.setContent { ListoTheme { SubBlockScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-9-bloqueo-sin-internet.png") }
+}

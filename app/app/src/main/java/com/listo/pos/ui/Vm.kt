@@ -11,6 +11,8 @@ import com.listo.pos.data.*
 import com.listo.pos.ecf.SetupStatus
 import com.listo.pos.relay.RelayClient
 import com.listo.pos.security.CertStore
+import com.listo.pos.sub.SubStore
+import com.listo.pos.sub.SubView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -24,6 +26,7 @@ sealed interface Screen {
     object Cash : Screen; object Stock : Screen; object Analytics : Screen; object Queue : Screen; object Sales : Screen
     object Facturas : Screen; data class FacturaDetail(val saleId: String) : Screen
     object Recibidas : Screen; data class RecibidaDetail(val id: String) : Screen
+    object Subscription : Screen
 }
 
 @Immutable data class CatalogState(val categories: List<Category> = emptyList(), val items: List<Item> = emptyList(), val groupsByItem: Map<String, List<OptionGroup>> = emptyMap())
@@ -66,6 +69,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             g = graph
             reloadCatalog(); refreshSetup()
             importPending(app)
+            subLoad()
+            launch { while (true) { subTick = clock(); kotlinx.coroutines.delay(60_000) } }
             io { cash.currentOrOpen() }        // the cash session is automatic and invisible (fondo 0 unless set later)
             runCatching { EcfWorker.schedule(app) }
             if (wantRelay) relayStart()
@@ -89,6 +94,90 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun relayStop() { wantRelay = false; relayJob?.cancel(); relayJob = null }
     fun relayRestart() { relayJob?.cancel(); relayJob = null; relayStart() }
 
+
+    // ---------- Suscripción (license per RNC at the relay; see sub/SubCore.kt for the only locking rules) ----------
+    var subSnap by mutableStateOf(SubStore.Snap(null, null, 0L, null))
+    var subBusy by mutableStateOf(false); private set
+    /** Key of a friendly message (I18n) to show on the Suscripción screen, or null. */
+    var subMsg by mutableStateOf<String?>(null)
+    /** The owner pressed Suscribirme / Administrar and is paying in the browser: re-check when the app comes back. */
+    var subPayPending by mutableStateOf(false); private set
+    /** Wall-clock tick (every minute) so countdowns and gates recompose. */
+    var subTick by mutableLongStateOf(0L); private set
+    /** Red launch prompt: shown once per app start when the grace countdown is running. */
+    var subLaunchPrompt by mutableStateOf(false)
+    private var subLaunchChecked = false
+    var subBase: String = "https://cajitard-relay.cajitard.workers.dev"
+    var subClientFactory: (suspend () -> com.listo.pos.sub.SubClient)? = null
+
+    fun subGate(): com.listo.pos.sub.Gate { subTick; return com.listo.pos.sub.SubCore.gate(subSnap.view, subSnap.lastOkMs, subSnap.maxSeenMs, clock()) }
+    /** RNC + name of this business: the DGII setup, else what the owner typed on the Suscripción screen. */
+    suspend fun subIdentity(): Pair<String?, String?> = g?.let { gr -> withContext(dbx) {
+        gr.settings.business()?.let { it.rnc to (it.tradeName ?: it.legalName) } ?: SubStore(gr.settings).manualRnc() } } ?: (null to null)
+
+    private suspend fun subClient(gr: Graph): com.listo.pos.sub.SubClient {
+        subClientFactory?.let { return it() }
+        val base = withContext(dbx) { gr.settings.get("sub.base") } ?: subBase
+        val (rurl, rtok) = withContext(dbx) { gr.settings.get("relay.url") to gr.settings.get("relay.token")?.let { runCatching { CertStore.decrypt(it) }.getOrNull() } }
+        val token = rtok?.takeIf { rurl?.trimEnd('/') == base.trimEnd('/') }
+        return com.listo.pos.sub.SubClient(base, object : com.listo.pos.sub.SubProof {
+            override fun token(rnc: String) = token?.takeIf { it.startsWith("$rnc.") }
+            override fun certDerB64() = if (CertStore.has()) java.util.Base64.getEncoder().encodeToString(CertStore.cert().encoded) else null
+            override fun sign(msg: ByteArray) = if (CertStore.has()) java.security.Signature.getInstance("SHA256withRSA").run { initSign(CertStore.key()); update(msg); sign() } else null
+        })
+    }
+    private fun subErrKey(e: Throwable): String = when ((e as? com.listo.pos.sub.SubError)?.code) {
+        "sin_certificado" -> "sub_err_cert"; "certificado_distinto" -> "sub_err_cert_other"; "pagos_no_disponibles" -> "sub_soon"
+        "codigo_invalido" -> "sub_err_code"; "demasiados_intentos" -> "sub_err_many"; "gratis" -> "sub_err_gratis"; "ya_activa" -> "sub_err_active"
+        "sin_suscripcion" -> "sub_err_nomanage"; "rnc" -> "sub_err_rnc"
+        null -> if (e is java.io.IOException) "sub_err_offline" else "sub_err_generic"
+        else -> if ((e as com.listo.pos.sub.SubError).http == 0) "sub_err_offline" else "sub_err_generic"
+    }
+    fun subLoad() = viewModelScope.launch { val gr = g ?: return@launch; subSnap = withContext(dbx) { SubStore(gr.settings).load() } }
+
+    /** On launch (force) and then once a day; never blocks the UI and stays silent when offline. */
+    fun checkSub(force: Boolean = false) = viewModelScope.launch {
+        val gr = g ?: return@launch
+        val store = SubStore(gr.settings); val now = clock()
+        val snap = withContext(dbx) { store.load().also { store.touch(now) } }
+        subSnap = snap.copy(maxSeenMs = maxOf(snap.maxSeenMs, now))
+        if (!store.needsCheck(now, snap, force)) { afterSubCheck(); return@launch }
+        val (rnc, name) = subIdentity()
+        if (rnc == null) { afterSubCheck(); return@launch }
+        subBusy = true
+        val r = runCatching { subClient(gr).statusJson(rnc, name) }
+        subBusy = false
+        if (r.isSuccess && SubView.parse(r.getOrThrow()) != null) withContext(dbx) { store.saveOk(r.getOrThrow(), clock()) } else withContext(dbx) { store.saveTry(clock()) }
+        r.exceptionOrNull()?.let { if (force) subMsg = subErrKey(it) }
+        subSnap = withContext(dbx) { store.load() }
+        afterSubCheck()
+    }
+    private fun afterSubCheck() { if (!subLaunchChecked) { subLaunchChecked = true; if (subGate().warn) subLaunchPrompt = true } }
+
+    private fun openUrl(ctx: android.content.Context, url: String) {
+        if (!url.startsWith("https://") && !url.startsWith("http://127.0.0.1") && !url.startsWith("http://10.0.2.2")) { subMsg = "sub_err_generic"; return }
+        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { subMsg = "sub_err_generic" }
+    }
+    private fun subRun(block: suspend (Graph, String, String?) -> Unit) = viewModelScope.launch {
+        val gr = g ?: return@launch; subMsg = null
+        val (rnc, name) = subIdentity()
+        if (rnc == null || !Regex("^(\\d{9}|\\d{11})$").matches(rnc)) { subMsg = "sub_err_rnc"; return@launch }
+        subBusy = true
+        try { block(gr, rnc, name) } catch (e: Exception) { subMsg = subErrKey(e) } finally { subBusy = false }
+    }
+    /** The owner typed an RNC because the DGII setup has none yet. */
+    fun subSaveManual(rnc: String, name: String) { val r = rnc.filter { it.isDigit() }; viewModelScope.launch { val gr = g ?: return@launch
+        withContext(dbx) { SubStore(gr.settings).saveManual(r, name.trim()) }; subMsg = null; checkSub(force = true) } }
+    fun subSubscribe(ctx: android.content.Context, annual: Boolean) = subRun { gr, rnc, name ->
+        val url = subClient(gr).checkoutUrl(rnc, name, annual); subPayPending = true; openUrl(ctx, url) }
+    fun subManage(ctx: android.content.Context) = subRun { gr, rnc, name -> val url = subClient(gr).portalUrl(rnc, name); subPayPending = true; openUrl(ctx, url) }
+    fun subRedeem(code: String) = subRun { gr, rnc, name ->
+        val store = SubStore(gr.settings); val json = subClient(gr).redeemJson(rnc, name, code)
+        if (SubView.parse(json) != null) withContext(dbx) { store.saveOk(json, clock()) }
+        subSnap = withContext(dbx) { store.load() }; subMsg = "sub_code_ok" }
+    /** Back from the browser: look again right away. */
+    fun subResume() { if (subPayPending) { subPayPending = false; checkSub(force = true) } else checkSub() }
 
     // ---------- self-update from Cloudflare (sideloaded installs) ----------
     var upd by mutableStateOf<UpdUi>(UpdUi.Idle)
@@ -287,6 +376,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun markDelivered(saleId: String) = io { ecf.markDelivered(saleId) }
 
     fun checkout(payments: List<PaymentIn>, buyerRnc: String?, buyerName: String?) = io {
+        if (subGate().blocked) { withContext(Dispatchers.Main) { toast = t("sub_blocked_title"); go(Screen.Subscription) }; return@io }   // only NEW sales are gated
         val id = sales.checkout(CheckoutRequest(checkoutKey, CartMath.totals(cart, globalDiscount, tipBp), payments, buyerRnc, buyerName))
         val old = replacing
         if (old != null) {   // the corrected sale replaces the old one (deleted, number voided, or credit note if it was already given)

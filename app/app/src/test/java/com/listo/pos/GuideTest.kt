@@ -49,7 +49,8 @@ class GuideTest {
     @Test fun menu_tile_opens_viewer_with_page_navigation() {
         val v = AppVm(app)
         rule.setContent { ListoTheme { when (v.screen) { Screen.Guide -> GuideScreen(v) { fake }; else -> MenuScreen(v) } } }; idle()
-        rule.onNodeWithContentDescription("Ayuda con configuración").performScrollTo().performClick(); idle()
+        rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(12)   // the 13th tile (menu grew by Suscripción)
+        idle(); rule.onNodeWithContentDescription("Ayuda con configuración").performScrollTo().performClick(); idle()
         assertEquals(Screen.Guide, v.screen)
         rule.onNodeWithTag("guide_indicator").assertTextEquals("Página 1 de 46")
         rule.onNodeWithText("Anterior", substring = true).assertDoesNotExist()

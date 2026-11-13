@@ -55,8 +55,10 @@ fun PosScreen(vm: AppVm) {
     LaunchedEffect(vm.g) { vm.warmRates() }
     val onTap: (Item) -> Unit = { i -> if (i.isBulk) picking = i else vm.addItem(i) }   // "opciones de producto" are hidden in v8
 
+    SubLaunchDialog(vm)
     Column(Modifier.fillMaxSize().background(C.Bg)) {
         TopBar(vm)
+        SubBanner(vm)    // red countdown while the subscription is unpaid (5-day grace)
         UpdateCard(vm)   // hidden while a sale is in progress (cart not empty)
         vm.replacing?.let { r ->
             Row(Modifier.fillMaxWidth().background(C.Accent).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

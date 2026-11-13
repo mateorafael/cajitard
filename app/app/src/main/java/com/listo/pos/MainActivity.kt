@@ -24,14 +24,14 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_START) vm.relayStart()
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.relayStop()
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.onResumeInstall(this); vm.checkUpdates() }   // throttled to 6 h; silent offline
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.onResumeInstall(this); vm.checkUpdates(); vm.subResume() }   // throttled to 6 h; silent offline
         })
         setContent {
             ListoTheme {
                 Surface(Modifier.fillMaxSize(), color = C.Bg) {
                     if (vm.g == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     else {
-                        LaunchedEffect(Unit) { vm.checkUpdates() }   // on launch, once the DB is ready
+                        LaunchedEffect(Unit) { vm.checkUpdates(); vm.checkSub(force = true) }   // on launch, once the DB is ready
                         BackHandler(enabled = vm.stack.size > 1) { vm.back() }
                         androidx.compose.animation.AnimatedContent(vm.screen, label = "nav", transitionSpec = {
                             val dir = if (vm.stack.size >= 2 && vm.stack[vm.stack.size - 2] == initialState) 1 else -1
@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
                                 androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
                         }) { s -> when (s) {
                             Screen.Pos -> PosScreen(vm)
-                            Screen.Checkout -> CheckoutScreen(vm)
+                            Screen.Checkout -> if (vm.subGate().blocked) SubBlockScreen(vm) else CheckoutScreen(vm)   // only NEW sales are ever blocked
                             is Screen.Receipt -> ReceiptScreen(vm, s.saleId)
                             Screen.Menu -> MenuScreen(vm)
                             Screen.Catalog -> CatalogScreen(vm)
@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
                             is Screen.RecibidaDetail -> RecibidaDetailScreen(vm, s.id)
                             Screen.Queue -> QueueScreen(vm)
                             Screen.Sales -> SalesScreen(vm)
+                            Screen.Subscription -> SubscriptionScreen(vm)
                         } }
                     }
                     val ctx = LocalContext.current

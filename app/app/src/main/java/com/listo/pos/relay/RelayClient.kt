@@ -90,7 +90,7 @@ class RelayClient(baseUrl: String, private val token: String, private val docs: 
         fun wsUrl(httpBase: String) = httpBase.replaceFirst(Regex("^http"), "ws")
         fun allowedUrl(u: String) = u.startsWith("https://") || Regex("^http://(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2)(:\\d+)?(/.*)?$").matches(u)
 
-        private suspend fun http(method: String, url: String, body: String?, token: String?, readTimeoutMs: Int = 20_000): String = withContext(Dispatchers.IO) {
+        suspend fun http(method: String, url: String, body: String?, token: String?, readTimeoutMs: Int = 20_000): String = withContext(Dispatchers.IO) {
             require(allowedUrl(url)) { "relay URL must be https" }
             val c = URL(url).openConnection() as HttpURLConnection
             try {
