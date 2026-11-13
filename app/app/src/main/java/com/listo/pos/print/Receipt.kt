@@ -13,7 +13,8 @@ data class ReceiptData(
     val footer: String?,
     /** Propina legal 10% (0 = not charged). [total] already includes it. */
     val tip: Long = 0,
-) { data class Line(val qty: String, val desc: String, val amount: Long) }
+) { /** [amount] is the pre-ITBIS net (base), also when the price was entered with ITBIS included. */
+    data class Line(val qty: String, val desc: String, val amount: Long) }
 
 object ReceiptRenderer {
     /** Type names per DGII nomenclature (VERIFIED names of e-CF types). */

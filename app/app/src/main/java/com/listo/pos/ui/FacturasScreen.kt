@@ -231,7 +231,7 @@ fun FacturaDetailScreen(vm: AppVm, saleId: String) {
                     Para(localTime(s.str("created_at")!!) + " · " + (s.str("buyer_name") ?: t("inv_final_consumer")) + (s.str("buyer_rnc")?.let { " · RNC $it" } ?: ""), C.Muted)
                     Section(t("inv_lines"))
                     x.lines.forEach { l ->
-                        Line2("${Money.formatQty(kotlin.math.abs(l.long("qty_milli") ?: 0))} × ${l.str("description") ?: ""}", Money.format((l.long("net_minor") ?: 0) + (l.long("itbis_minor") ?: 0))) }
+                        Line2("${Money.formatQty(kotlin.math.abs(l.long("qty_milli") ?: 0))} × ${l.str("description") ?: ""}", Money.format(l.long("net_minor") ?: 0)) }
                     Section(t("inv_taxes"))
                     fun sumBy(tc: String, col: String) = x.lines.filter { it.str("tax_class") == tc }.sumOf { it.long(col) ?: 0 }
                     Line2(t("inv_base") + " 18%", Money.format(sumBy("ITBIS_STANDARD", "net_minor"))); Line2("ITBIS 18%", Money.format(sumBy("ITBIS_STANDARD", "itbis_minor")))

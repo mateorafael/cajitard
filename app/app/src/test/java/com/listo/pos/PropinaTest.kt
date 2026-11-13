@@ -67,10 +67,27 @@ class PropinaTest {
 
     @Test fun receipt_has_propina_line() {
         val d = ReceiptData("Mala Noche No!", null, null, null, "SALE", 32, null, "10-11-2026 20:00", null, null,
-            listOf(ReceiptData.Line("1", "GP Honey", 35400)), 30000, 0, 5400, 38400, listOf("Efectivo" to 38400), 0, null, null, null, null, false, null, tip = 3000)
+            listOf(ReceiptData.Line("1", "GP Honey", 30000)), 30000, 0, 5400, 38400, listOf("Efectivo" to 38400), 0, null, null, null, null, false, null, tip = 3000)
         val txt = ReceiptRenderer.preview(ReceiptRenderer.blocks(d, 32, true), 32)
-        assertTrue(txt, txt.contains("Propina legal 10%")); assertTrue(txt.contains("30.00")); assertTrue(txt.contains("RD$384.00"))
+        assertTrue(txt, txt.contains("300.00"))
+        assertFalse("line price must be net, not net+ITBIS", txt.contains("354.00"))
+        assertTrue(txt.contains("Propina legal 10%")); assertTrue(txt.contains("30.00")); assertTrue(txt.contains("RD$384.00"))
+        val iLine = txt.indexOf("GP Honey"); val iSub = txt.indexOf("Subtotal sin ITBIS")
+        val iItbis = txt.indexOf("ITBIS", iSub + 1); val iTip = txt.indexOf("Propina legal 10%"); val iTotal = txt.indexOf("TOTAL")
+        assertTrue("order: line, subtotal, ITBIS, propina, total\n$txt", iLine in 0 until iSub && iSub < iItbis && iItbis < iTip && iTip < iTotal)
         val none = ReceiptRenderer.preview(ReceiptRenderer.blocks(d.copy(tip = 0, total = 35400), 32, true), 32)
         assertFalse(none.contains("Propina"))
+    }
+
+    @Test fun receipt_line_is_net_also_when_price_included_itbis() {
+        // 354.00 inclusive → base 300.00 + ITBIS 54.00. The line must show the base.
+        val d = ReceiptData("Mala Noche No!", null, null, null, "SALE", 32, "E320000000001", "10-11-2026 20:00", null, null,
+            listOf(ReceiptData.Line("1", "Electric Margarita con alcohol", 30000), ReceiptData.Line("1", "Piña Colada virgen", 25000)),
+            55000, 0, 9900, 70400, listOf("Efectivo" to 70400), 0, null, null, null, null, false, null, tip = 5500)
+        val txt = ReceiptRenderer.preview(ReceiptRenderer.blocks(d, 48, true), 48)
+        assertTrue(txt, txt.contains("300.00") && txt.contains("250.00"))
+        assertTrue(txt.contains("Subtotal sin ITBIS") && txt.contains("550.00"))
+        assertTrue(txt.contains("99.00") && txt.contains("55.00") && txt.contains("RD$704.00"))
+        assertFalse(txt.contains("354.00")); assertFalse(txt.contains("295.00"))
     }
 }
