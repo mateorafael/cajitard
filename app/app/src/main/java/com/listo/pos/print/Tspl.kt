@@ -31,7 +31,11 @@ class Tspl(val paperMm: Int) {
                 }
             }
             Block.Rule -> { body.append("BAR ${Label.MARGIN},$y,${widthDots - Label.MARGIN * 2},3\r\n"); y += 16 }
-            is Block.Qr -> { body.append("QRCODE ${Label.MARGIN},$y,L,5,A,0,\"${q(bl.data)}\"\r\n"); y += 180 }
+            is Block.Qr -> {
+                val mag = 5
+                body.append("QRCODE ${Label.MARGIN},$y,L,$mag,A,0,\"${q(bl.data)}\"\r\n")
+                y += Label.qrAdvance(bl.data, 'L', mag)
+            }
             is Block.Raster -> y += bl.heightPx + 8
             Block.Feed -> y += 40
             Block.Cut -> {}

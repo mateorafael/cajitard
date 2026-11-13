@@ -1,5 +1,8 @@
 package com.listo.pos.print
 
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.google.zxing.qrcode.encoder.Encoder
+
 /** Shared 203 dpi (8 dots/mm) metrics for TSPL and ZPL label jobs. */
 internal object Label {
     const val MARGIN = 24
@@ -58,5 +61,26 @@ internal object Label {
         val rx = widthDots - MARGIN - r.length * charW
         val leftMax = ((rx - MARGIN - charW) / charW).coerceAtLeast(8)
         return Triple(wrap(left, leftMax), rx.coerceAtLeast(MARGIN), r)
+    }
+
+    /** Module count of a Model 2 QR for [data] at the given ECC (L/M/Q/H). */
+    fun qrModules(data: String, ecc: Char): Int {
+        val level = when (ecc.uppercaseChar()) {
+            'L' -> ErrorCorrectionLevel.L
+            'M' -> ErrorCorrectionLevel.M
+            'H' -> ErrorCorrectionLevel.H
+            else -> ErrorCorrectionLevel.Q
+        }
+        return try {
+            Encoder.encode(data, level).matrix.width
+        } catch (_: Exception) {
+            77 // version 15; big enough for a long DGII URL if encoding fails
+        }
+    }
+
+    /** Y advance after a QR: modules × mag, plus a 4-module quiet zone and [spacing] dots. */
+    fun qrAdvance(data: String, ecc: Char, mag: Int, spacing: Int = 16): Int {
+        val m = mag.coerceAtLeast(1)
+        return qrModules(data, ecc) * m + 4 * m + spacing
     }
 }

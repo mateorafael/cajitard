@@ -5,6 +5,7 @@ import com.listo.pos.print.EscPos
 import com.listo.pos.print.Label
 import com.listo.pos.print.PrintJob
 import com.listo.pos.print.Tspl
+import com.listo.pos.print.Zpl
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -111,5 +112,25 @@ class PrintTest {
         val zpl = String(PrintJob.encode(listOf(Block.Text("a^FDbomb^FS")), 108, PrintJob.LANG_ZPL), Charsets.UTF_8)
         assertFalse(zpl.contains("^FDbomb"))
         assertTrue(zpl.contains("a FDbomb FS") || zpl.contains("abomb"))
+    }
+
+    @Test fun qr_leaves_quiet_zone_before_the_next_line() {
+        val url = "https://fc.dgii.gov.do/testecf/consultatimbrefc?rncemisor=131000002&encf=E320000000123&montototal=704.00&codigoseguridad=A1B2C3"
+        val blocks = listOf(Block.Qr(url, 6), Block.Text("Código de seguridad: A1B2C3"))
+        val zNeed = Label.qrAdvance(url, 'Q', 6)
+        val tNeed = Label.qrAdvance(url, 'L', 5)
+        assertEquals(Label.qrModules(url, 'Q') * 6 + 4 * 6 + 16, zNeed)
+        assertTrue("ZPL advance $zNeed should exceed the old mod*50+24 rule", zNeed > 6 * 50 + 24)
+        assertTrue("TSPL advance $tNeed should exceed the old 180-dot rule", tNeed > 180)
+
+        val zpl = String(Zpl(108).encode(blocks), Charsets.UTF_8)
+        val zQr = Regex("""\^FO24,(\d+)\^BQN,2,6""").find(zpl)!!.groupValues[1].toInt()
+        val zTx = Regex("""\^FO24,(\d+)\^A0N,\d+,\d+\^FDCódigo de seguridad""").find(zpl)!!.groupValues[1].toInt()
+        assertTrue("ZPL text at $zTx, QR at $zQr, need $zNeed", zTx >= zQr + zNeed)
+
+        val tspl = String(Tspl(108).encode(blocks), Charsets.ISO_8859_1)
+        val tQr = Regex("""QRCODE 24,(\d+),L,5,""").find(tspl)!!.groupValues[1].toInt()
+        val tTx = Regex("""TEXT 24,(\d+),"4",0,1,1,"Código de seguridad""").find(tspl)!!.groupValues[1].toInt()
+        assertTrue("TSPL text at $tTx, QR at $tQr, need $tNeed", tTx >= tQr + tNeed)
     }
 }

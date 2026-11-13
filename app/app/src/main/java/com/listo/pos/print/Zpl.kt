@@ -34,9 +34,9 @@ class Zpl(val paperMm: Int) {
             }
             Block.Rule -> { body.append("^FO$margin,$y^GB${widthDots - margin * 2},2,2^FS"); y += 16 }
             is Block.Qr -> {
-                val mod = bl.module.coerceIn(2, 10)
-                body.append("^FO$margin,$y^BQN,2,$mod^FDQA,${esc(bl.data)}^FS")
-                y += mod * 50 + 24
+                val mag = bl.module.coerceIn(2, 10)
+                body.append("^FO$margin,$y^BQN,2,$mag^FDQA,${esc(bl.data)}^FS")
+                y += Label.qrAdvance(bl.data, 'Q', mag)
             }
             is Block.Raster -> {
                 val hex = bl.bits.joinToString("") { "%02X".format(it.toInt() and 0xFF) }
