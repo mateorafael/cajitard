@@ -26,7 +26,7 @@ sealed interface Screen {
     object Cash : Screen; object Stock : Screen; object Analytics : Screen; object Queue : Screen; object Sales : Screen
     object Facturas : Screen; data class FacturaDetail(val saleId: String) : Screen
     object Recibidas : Screen; data class RecibidaDetail(val id: String) : Screen
-    object Subscription : Screen
+    object Subscription : Screen; object SubInvoices : Screen
 }
 
 @Immutable data class CatalogState(val categories: List<Category> = emptyList(), val items: List<Item> = emptyList(), val groupsByItem: Map<String, List<OptionGroup>> = emptyMap())
@@ -129,7 +129,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     private fun subErrKey(e: Throwable): String = when ((e as? com.listo.pos.sub.SubError)?.code) {
         "sin_certificado" -> "sub_err_cert"; "certificado_distinto" -> "sub_err_cert_other"; "pagos_no_disponibles" -> "sub_soon"
         "codigo_invalido" -> "sub_err_code"; "demasiados_intentos" -> "sub_err_many"; "gratis" -> "sub_err_gratis"; "ya_activa" -> "sub_err_active"
-        "sin_suscripcion" -> "sub_err_nomanage"; "rnc" -> "sub_err_rnc"
+        "sin_suscripcion" -> "sub_err_nomanage"; "rnc" -> "sub_err_rnc"; "no_encontrada" -> "sub_inv_err_missing"
         null -> if (e is java.io.IOException) "sub_err_offline" else "sub_err_generic"
         else -> if ((e as com.listo.pos.sub.SubError).http == 0) "sub_err_offline" else "sub_err_generic"
     }
@@ -167,6 +167,24 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         try { block(gr, rnc, name) } catch (e: Exception) { subMsg = subErrKey(e) } finally { subBusy = false }
     }
     /** The owner typed an RNC because the DGII setup has none yet. */
+    // ---- Mis facturas: the paid charges (cached in settings so the list also opens offline); a tap downloads the PDF and shares it
+    var subInvoices by mutableStateOf<List<com.listo.pos.sub.InvRow>>(emptyList())
+    /** Hands the downloaded PDF to the user (share sheet). Tests replace it. */
+    var subShareFile: (android.content.Context, java.io.File) -> Unit = { ctx, f ->
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/pdf").putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), t("share")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    fun subOpenInvoices() { subMsg = null; go(Screen.SubInvoices); viewModelScope.launch { val gr = g ?: return@launch
+        if (subInvoices.isEmpty()) withContext(dbx) { gr.settings.get("sub.invoices") }?.let { com.listo.pos.sub.SubInvoices.parse(it) }?.let { subInvoices = it }
+        subRun { g2, rnc, name ->
+            val j = subClient(g2).invoicesJson(rnc, name); val rows = com.listo.pos.sub.SubInvoices.parse(j) ?: throw com.listo.pos.sub.SubError("respuesta")
+            withContext(dbx) { g2.settings.set("sub.invoices", j) }; subInvoices = rows } } }
+    fun subOpenInvoice(ctx: android.content.Context, id: String) { if (subInvoices.none { it.id == id }) return
+        subRun { gr, rnc, name ->
+            val (fname, bytes) = subClient(gr).invoicePdf(rnc, name, id)
+            val f = withContext(Dispatchers.IO) { java.io.File(ctx.cacheDir, "export").apply { mkdirs() }.resolve(fname).also { it.writeBytes(bytes) } }
+            subShareFile(ctx, f) } }
     fun subSaveManual(rnc: String, name: String) { val r = rnc.filter { it.isDigit() }; viewModelScope.launch { val gr = g ?: return@launch
         withContext(dbx) { SubStore(gr.settings).saveManual(r, name.trim()) }; subMsg = null; checkSub(force = true) } }
     fun subSubscribe(ctx: android.content.Context, annual: Boolean) = subRun { gr, rnc, name ->

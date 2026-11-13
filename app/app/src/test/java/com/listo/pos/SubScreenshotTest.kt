@@ -42,7 +42,7 @@ class SubScreenshotTest {
     /** What the relay would answer (the screen refreshes on open, so the fake relay answers the same thing). */
     private fun v(state: String, periodEnd: Long?, grace: Long?, pay: Boolean = true, manage: Boolean = false, cancel: Boolean = false) =
         """{"rnc":"131234567","name":"Colmado La Esquina SRL","state":"$state","period_end":${periodEnd ?: "null"},"grace_ends":${grace ?: "null"},"cancel_at_period_end":$cancel,"can_manage":$manage,"enforce":true,"payments_available":$pay,"grace_days":5,"offline_days":7,""" +
-        """"prices":{"currency":"dop","monthly":{"amount_cents":149000},"annual":{"amount_cents":1490000}}}"""
+        """"prices":{"currency":"dop","monthly":{"amount_cents":100000},"annual":{"amount_cents":1000000}}}"""
     private fun set(vm: AppVm, json: String, now: Long = NOW) {
         vm.clock = { now }
         val st = SubStore(vm.g!!.settings); st.saveOk(json, now - 3_600_000); st.touch(now); st.saveManual("131234567", "Colmado La Esquina SRL"); vm.subSnap = st.load()
@@ -63,4 +63,14 @@ class SubScreenshotTest {
     /** First screen when no RNC is saved yet: RNC + name card, and the promo code right there (open, with a typed RNC and code). */
     @Test fun s0_no_rnc_with_code_card() { RuntimeEnvironment.setQualifiers("+w1024dp-h1100dp"); val vm = vm(); vm.clock = { NOW }; vm.subClientFactory = null; rule.setContent { ListoTheme { SubscriptionScreen(vm) } }; settle()
         rule.onNodeWithTag("sub_code_toggle").performClick(); settle(); rule.onRoot().captureRoboImage("$out/sub-0-sin-rnc-codigo.png") }
+
+    /** Mis facturas: the compact folder row on Suscripción, then the list (one row per paid charge). */
+    private fun invJson(): String { val d = 30L * D; val t0 = NOW - 70 * D
+        fun row(n: Int, at: Long) = """{"id":"hp:$n","number":"CP-00000$n","paid_at":$at,"period_start":$at,"period_end":${at + d},"amount_cents":100000,"base_cents":84746,"itbis_cents":15254,"interval":"monthly"}"""
+        return """{"invoices":[${row(1, t0)},${row(2, t0 + d)},${row(3, t0 + 2 * d)}]}""" }
+    @Test fun m1_mis_facturas_folder_row() { val vm = vm(); set(vm, v("active", NOW + 21 * D, NOW + 26 * D, manage = true)); rule.setContent { ListoTheme { SubscriptionScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/misfacturas-1-carpeta.png") }
+    @Test fun m2_mis_facturas_list() { val vm = vm(); set(vm, v("active", NOW + 21 * D, NOW + 26 * D, manage = true)); vm.subInvoices = com.listo.pos.sub.SubInvoices.parse(invJson())!!; vm.go(Screen.SubInvoices)
+        rule.setContent { ListoTheme { SubInvoicesScreen(vm) } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("$out/misfacturas-2-lista.png") }
+    @Test fun m3_mis_facturas_empty() { val vm = vm(); set(vm, v("none", null, NOW + 365 * D)); vm.subClientFactory = { com.listo.pos.sub.SubClient("https://relay.test", object : com.listo.pos.sub.SubProof { override fun token(rnc: String) = "$rnc.x"; override fun certDerB64(): String? = null; override fun sign(msg: ByteArray): ByteArray? = null }, { _, _, _, _ -> """{"invoices":[]}""" }) }
+        vm.go(Screen.SubInvoices); rule.setContent { ListoTheme { SubInvoicesScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/misfacturas-3-vacia.png") }
 }

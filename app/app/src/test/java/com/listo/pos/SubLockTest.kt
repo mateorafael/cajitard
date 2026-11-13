@@ -30,7 +30,7 @@ class SubLockTest {
         repeat(200) { if (vm.g != null && vm.catalog.items.size == 6) return vm; shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }
         error("vm not ready")
     }
-    private fun relayView(state: String, enforce: Boolean, periodEnd: Long?, graceEnds: Long?) = SubView("131234567", "Colmado", state, periodEnd, graceEnds, false, null, enforce, true, false, 5, 7, 149000, 1490000, "dop")
+    private fun relayView(state: String, enforce: Boolean, periodEnd: Long?, graceEnds: Long?) = SubView("131234567", "Colmado", state, periodEnd, graceEnds, false, null, enforce, true, false, 5, 7, 100000, 1000000, "dop")
     private fun lock(vm: AppVm) { vm.clock = { NOW + 30 * 86_400_000L }; vm.subSnap = com.listo.pos.sub.SubStore.Snap(relayView("expired", true, NOW, NOW + 5 * 86_400_000L), NOW + 29 * 86_400_000L, NOW + 30 * 86_400_000L, null) }
     private fun sale(g: Graph, key: String): String { val i = g.catalog.items().first(); val t = CartMath.totals(listOf(CartLine("k", i.id, i.name, qtyMilli = 1000, unitPriceMinor = i.priceMinor, taxClass = i.taxClass, taxBp = g.fiscal.rateBp(i.taxClass), priceIncludesTax = true)))
         return g.sales.checkout(CheckoutRequest(key, t, listOf(PaymentIn("CASH", t.totalMinor)), null, null, null)) }

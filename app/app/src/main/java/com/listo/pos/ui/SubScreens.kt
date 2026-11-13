@@ -38,6 +38,8 @@ private val RedBg = Color(0xFFFDECEA)
 fun subDate(lang: String, ms: Long): String =
     DateTimeFormatter.ofPattern(if (lang == "en") "MMMM d, yyyy" else "d 'de' MMMM 'de' yyyy", if (lang == "en") Locale.US else Locale("es", "DO"))
         .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(ms))
+fun subDateShort(lang: String, ms: Long): String =
+    DateTimeFormatter.ofPattern("d MMM yyyy", if (lang == "en") Locale.US else Locale("es", "DO")).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(ms)).replace(".", "")
 fun subDateTime(lang: String, ms: Long): String =
     DateTimeFormatter.ofPattern(if (lang == "en") "MMM d, h:mm a" else "d MMM, h:mm a", if (lang == "en") Locale.US else Locale("es", "DO"))
         .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(ms))
@@ -143,7 +145,7 @@ fun SubscriptionScreen(vm: AppVm) {
         Show.OVERDUE -> t("sub_status_overdue") to C.Danger
     }
     val explain = t(when (show) { Show.ACTIVE -> "sub_explain_active"; Show.UNTIL -> "sub_explain_until"; Show.FREE -> "sub_explain_free"; Show.NONE -> "sub_explain_none"; Show.OVERDUE -> "sub_explain_overdue"; Show.UNKNOWN -> "sub_explain_unknown" })
-    val monthly = v?.monthlyCents ?: 149000L; val annualC = v?.annualCents ?: 1490000L
+    val monthly = v?.monthlyCents ?: 100000L; val annualC = v?.annualCents ?: 1000000L
     val payOk = v?.paymentsAvailable == true
     Column(Modifier.fillMaxSize().background(C.Bg).testTag("sub_screen")) {
         BackBar(t("sub_title"), t("back"), vm::back) { if (vm.subBusy) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 4.dp) }
@@ -160,6 +162,16 @@ fun SubscriptionScreen(vm: AppVm) {
                         Text(chipText, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = chipColor, modifier = Modifier.testTag("sub_status"))
                         Text(explain, fontSize = 18.sp, color = C.Ink, lineHeight = 25.sp)
                     }
+                }
+            }
+            // ---- Mis facturas: one compact folder row (opens the list of paid charges)
+            if ((identity.first ?: v?.rnc) != null) Surface(onClick = { vm.subOpenInvoices() }, shape = CardShape, color = C.Paper, border = BorderStroke(1.dp, C.Line), shadowElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("sub_invoices_row")) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(C.PrimarySoft), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Folder, null, tint = C.Primary) }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) { Text(t("sub_inv_title"), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = C.Ink); Text(t("sub_inv_row_help"), fontSize = 16.sp, color = C.Muted) }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = C.Muted)
                 }
             }
             // ---- who
@@ -248,6 +260,38 @@ private fun PlanChip(title: String, price: String, selected: Boolean, modifier: 
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = if (selected) C.PrimaryDark else C.Ink)
             Text(price, fontSize = 17.sp, color = C.Ink, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** Mis facturas: one row per paid charge (date, period, amount). Tapping a row downloads the PDF "Comprobante de pago" and opens the share sheet. */
+@Composable
+fun SubInvoicesScreen(vm: AppVm) {
+    val t = vm.t; val lang = vm.lang; val ctx = LocalContext.current
+    Column(Modifier.fillMaxSize().background(C.Bg).testTag("sub_invoices_screen")) {
+        BackBar(t("sub_inv_title"), t("back"), vm::back) { if (vm.subBusy) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 4.dp) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Column(Modifier.widthIn(max = 720.dp).align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                vm.subMsg?.let { k -> Surface(shape = RoundedCornerShape(18.dp), color = C.AccentSoft, modifier = Modifier.fillMaxWidth()) { Text(t(k), fontSize = 18.sp, color = C.Ink, modifier = Modifier.padding(14.dp)) } }
+                if (vm.subBusy && vm.subInvoices.isEmpty()) Text(t("sub_inv_loading"), fontSize = 17.sp, color = C.Muted)
+                if (!vm.subBusy && vm.subInvoices.isEmpty()) CardBox { Text(t("sub_inv_empty"), fontSize = 19.sp, color = C.Ink, lineHeight = 26.sp) }
+                vm.subInvoices.forEach { i ->
+                    Surface(onClick = { vm.subOpenInvoice(ctx, i.id) }, shape = CardShape, color = C.Paper, border = BorderStroke(1.dp, C.Line), shadowElevation = 1.dp,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp).testTag("sub_invoice_" + i.id)) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(C.PrimarySoft), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Description, null, tint = C.Primary) }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(subDateShort(lang, i.paidAt), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+                                Text(t("sub_inv_period").format(subDateShort(lang, i.periodStart), subDateShort(lang, i.periodEnd)), fontSize = 16.sp, color = C.Muted)
+                                Text(t("sub_inv_tap"), fontSize = 15.sp, color = C.Primary, fontWeight = FontWeight.SemiBold)
+                            }
+                            Text(Money.formatRd(i.amountCents), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
+                        }
+                    }
+                }
+                if (vm.subInvoices.isNotEmpty()) Text(t("sub_inv_note"), fontSize = 16.sp, color = C.Muted, lineHeight = 22.sp)
+            }
         }
     }
 }

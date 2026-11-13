@@ -28,7 +28,7 @@ class SubRedeemTest {
         repeat(200) { if (vm.g != null && vm.catalog.items.size == 6) return vm; shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) }
         error("vm not ready")
     }
-    private val free = """{"rnc":"131234567","name":"Colmado","state":"free","period_end":null,"grace_ends":null,"enforce":true,"payments_available":true,"can_manage":false,"grace_days":5,"offline_days":7,"prices":{"currency":"dop","monthly":{"amount_cents":149000},"annual":{"amount_cents":1490000}}}"""
+    private val free = """{"rnc":"131234567","name":"Colmado","state":"free","period_end":null,"grace_ends":null,"enforce":true,"payments_available":true,"can_manage":false,"grace_days":5,"offline_days":7,"prices":{"currency":"dop","monthly":{"amount_cents":100000},"annual":{"amount_cents":1000000}}}"""
     private fun client(vm: AppVm, calls: MutableList<String>, fail: Pair<Int, String>? = null) {
         vm.subClientFactory = { SubClient("https://relay.test", object : SubProof {
             override fun token(rnc: String) = "$rnc.x"; override fun certDerB64(): String? = null; override fun sign(msg: ByteArray): ByteArray? = null

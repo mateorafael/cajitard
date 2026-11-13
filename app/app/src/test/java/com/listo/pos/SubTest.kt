@@ -13,7 +13,7 @@ private const val DAY = SubCore.DAY
 private val NOW = 1_800_000_000_000L
 
 private fun view(state: String, periodEnd: Long? = null, graceEnds: Long? = null, enforce: Boolean = true, offlineDays: Int = 7, cancel: Boolean = false) =
-    SubView("131234567", "Colmado", state, periodEnd, graceEnds, cancel, null, enforce, false, false, 5, offlineDays, 149000, 1490000, "dop")
+    SubView("131234567", "Colmado", state, periodEnd, graceEnds, cancel, null, enforce, false, false, 5, offlineDays, 100000, 1000000, "dop")
 
 class SubGateTest {
     @Test fun never_checked_or_enforcement_off_means_open() {
@@ -65,8 +65,8 @@ class SubGateTest {
     }
     @Test fun view_parses_the_relay_json() {
         val v = SubView.parse("""{"rnc":"131234567","name":"Colmado A","state":"expired","access":"warn","period_end":1800000000000,"grace_ends":1800432000000,"cancel_at_period_end":false,"can_manage":true,
-          "enforce":true,"payments_available":true,"grace_days":5,"offline_days":7,"prices":{"currency":"dop","monthly":{"amount_cents":149000},"annual":{"amount_cents":1490000}}}""")!!
-        assertEquals(1_800_000_000_000L, v.periodEnd); assertEquals(1_800_432_000_000L, v.graceEnds); assertEquals(149000L, v.monthlyCents); assertTrue(v.canManage && v.paymentsAvailable && v.enforce)
+          "enforce":true,"payments_available":true,"grace_days":5,"offline_days":7,"prices":{"currency":"dop","monthly":{"amount_cents":100000},"annual":{"amount_cents":1000000}}}""")!!
+        assertEquals(1_800_000_000_000L, v.periodEnd); assertEquals(1_800_432_000_000L, v.graceEnds); assertEquals(100000L, v.monthlyCents); assertTrue(v.canManage && v.paymentsAvailable && v.enforce)
         assertNull(SubView.parse("nope"))
     }
 }
@@ -78,7 +78,7 @@ class SubClientTest {
         override suspend fun invoke(m: String, u: String, b: String?, t: String?): String {
             calls += listOf(u.substringAfter("/sub/v1/"), b, t); fail?.let { throw RelayClient.HttpError(it.first, it.second) }
             return when (u.substringAfter("/sub/v1/")) { "challenge" -> """{"challenge":"131234567.99.abc.sig","expires_in":300}"""; "checkout" -> """{"url":"https://pay.example/c/1"}"""
-                "portal" -> """{"url":"https://pay.example/p/1"}"""; else -> """{"state":"none","period_end":null,"prices":{"currency":"dop","monthly":{"amount_cents":149000},"annual":{"amount_cents":1490000}}}""" }
+                "portal" -> """{"url":"https://pay.example/p/1"}"""; else -> """{"state":"none","period_end":null,"prices":{"currency":"dop","monthly":{"amount_cents":100000},"annual":{"amount_cents":1000000}}}""" }
         }
     }
     private fun proof(token: String? = null, cert: Boolean = true) = object : SubProof {
@@ -116,7 +116,7 @@ class SubStoreTest {
     @Test fun saves_loads_and_the_clock_high_water_mark_never_goes_down() {
         val s = SubStore(SettingsRepo(JdbcDb.migrated()))
         assertNull(s.load().view); assertNull(s.load().lastOkMs)
-        s.saveOk("""{"state":"free","enforce":true,"prices":{"currency":"dop","monthly":{"amount_cents":149000},"annual":{"amount_cents":1490000}}}""", NOW)
+        s.saveOk("""{"state":"free","enforce":true,"prices":{"currency":"dop","monthly":{"amount_cents":100000},"annual":{"amount_cents":1000000}}}""", NOW)
         var l = s.load(); assertEquals("free", l.view!!.state); assertEquals(NOW, l.lastOkMs); assertEquals(NOW, l.maxSeenMs)
         s.touch(NOW - 5 * DAY); assertEquals(NOW, s.load().maxSeenMs); s.touch(NOW + DAY); assertEquals(NOW + DAY, s.load().maxSeenMs)
         s.saveManual("131234567", "Colmado"); assertEquals("131234567" to "Colmado", s.manualRnc())

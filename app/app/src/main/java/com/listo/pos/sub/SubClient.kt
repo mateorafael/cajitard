@@ -46,6 +46,14 @@ class SubClient(
     suspend fun redeemJson(rnc: String, name: String?, code: String): String = rawCall("redeem", rnc, name, mapOf("code" to code))
     suspend fun checkoutUrl(rnc: String, name: String?, annual: Boolean): String =
         call("checkout", rnc, name, mapOf("interval" to if (annual) "annual" else "monthly"))["url"] as? String ?: throw SubError("respuesta")
+    /** "Mis facturas": one row per paid charge (raw JSON, parsed by [SubInvoices.parse]). */
+    suspend fun invoicesJson(rnc: String, name: String?): String = rawCall("invoices", rnc, name)
+    /** The PDF "Comprobante de pago" of one charge (the relay answers JSON + base64 because the HTTP layer reads text). Never returns something that is not a PDF. */
+    suspend fun invoicePdf(rnc: String, name: String?, id: String): Pair<String, ByteArray> {
+        val m = call("invoice-pdf", rnc, name, mapOf("id" to id, "encoding" to "base64"))
+        val bytes = runCatching { Base64.getDecoder().decode(m["pdf_base64"] as String) }.getOrNull()?.takeIf { it.size > 4 && String(it, 0, 4, Charsets.ISO_8859_1) == "%PDF" } ?: throw SubError("respuesta")
+        return SubInvoices.saneFilename(m["filename"] as? String) to bytes
+    }
     suspend fun portalUrl(rnc: String, name: String?): String = call("portal", rnc, name)["url"] as? String ?: throw SubError("respuesta")
 
     private suspend fun rawCall(action: String, rnc: String, name: String?, extra: Map<String, Any?> = emptyMap()): String = callText(action, rnc, name, extra)
