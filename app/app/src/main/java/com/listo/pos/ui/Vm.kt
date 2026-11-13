@@ -172,10 +172,21 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun subSubscribe(ctx: android.content.Context, annual: Boolean) = subRun { gr, rnc, name ->
         val url = subClient(gr).checkoutUrl(rnc, name, annual); subPayPending = true; openUrl(ctx, url) }
     fun subManage(ctx: android.content.Context) = subRun { gr, rnc, name -> val url = subClient(gr).portalUrl(rnc, name); subPayPending = true; openUrl(ctx, url) }
-    fun subRedeem(code: String) = subRun { gr, rnc, name ->
-        val store = SubStore(gr.settings); val json = subClient(gr).redeemJson(rnc, name, code)
-        if (SubView.parse(json) != null) withContext(dbx) { store.saveOk(json, clock()) }
-        subSnap = withContext(dbx) { store.load() }; subMsg = "sub_code_ok" }
+    /** With no RNC saved yet, [rncIn]/[nameIn] (typed on the Suscripción screen) are used, checked, and saved only when the code works. */
+    fun subRedeem(code: String, rncIn: String? = null, nameIn: String? = null) = viewModelScope.launch {
+        val gr = g ?: return@launch; subMsg = null
+        val (idRnc, idName) = subIdentity()
+        val typed = rncIn?.filter { it.isDigit() }
+        val rnc = idRnc ?: typed
+        val name = if (idRnc != null) idName else nameIn?.trim()?.ifEmpty { null }
+        if (rnc == null || !Regex("^(\\d{9}|\\d{11})$").matches(rnc)) { subMsg = "sub_err_rnc"; return@launch }
+        subBusy = true
+        try {
+            val store = SubStore(gr.settings); val json = subClient(gr).redeemJson(rnc, name, code)
+            if (SubView.parse(json) != null) withContext(dbx) { if (idRnc == null) store.saveManual(rnc, name.orEmpty()); store.saveOk(json, clock()) }
+            subSnap = withContext(dbx) { store.load() }; subMsg = "sub_code_ok"
+        } catch (e: Exception) { subMsg = subErrKey(e) } finally { subBusy = false }
+    }
     /** Back from the browser: look again right away. */
     fun subResume() { if (subPayPending) { subPayPending = false; checkSub(force = true) } else checkSub() }
 

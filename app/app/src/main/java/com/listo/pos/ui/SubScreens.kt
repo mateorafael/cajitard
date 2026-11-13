@@ -199,7 +199,9 @@ fun SubscriptionScreen(vm: AppVm) {
                     OutlineBubble(t("sub_btn_manage"), modifier = Modifier.fillMaxWidth().testTag("sub_manage"), icon = Icons.Rounded.Settings) { if (payOk && v?.canManage == true && !vm.subBusy) vm.subManage(ctx) else vm.subMsg = if (!payOk) "sub_soon" else "sub_err_nomanage" }
                     Text(t("sub_manage_help"), fontSize = 17.sp, color = C.Muted, modifier = Modifier.padding(top = 6.dp))
                 }
-                // ---- promo code
+            }
+            // ---- promo code: always there (also before an RNC is saved: then it uses the RNC typed above)
+            if (show != Show.FREE) {
                 CardBox {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Rounded.CardGiftcard, null, tint = C.Primary); Spacer(Modifier.width(10.dp))
@@ -208,7 +210,8 @@ fun SubscriptionScreen(vm: AppVm) {
                     }
                     if (codeOpen) {
                         Field(t("sub_code_label"), code, { code = it.uppercase().take(40) }, help = t("sub_code_help"), modifier = Modifier.testTag("sub_code"))
-                        BubbleButton(t("sub_code_use"), enabled = code.trim().length >= 4 && !vm.subBusy, modifier = Modifier.fillMaxWidth()) { vm.subRedeem(code) }
+                        if (rnc == null) Text(t("sub_code_use_rnc"), fontSize = 17.sp, color = C.Muted, modifier = Modifier.padding(bottom = 8.dp))
+                        BubbleButton(t("sub_code_use"), enabled = code.trim().length >= 4 && !vm.subBusy, modifier = Modifier.fillMaxWidth().testTag("sub_code_use")) { if (rnc == null) vm.subRedeem(code, rncIn, nameIn) else vm.subRedeem(code) }
                     }
                 }
             }
