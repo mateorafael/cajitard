@@ -19,7 +19,7 @@ class QaFlowTest {
     private val sales = SalesRepo(db, FiscalRepo(db), cash, settings); private val reports = ReportRepo(db); private val analytics = AnalyticsRepo(db)
     private val inv = InvoiceRepo(db)
     private val signer = RsaXmlDsigSigner({ TestCert.pair.first }, { TestCert.pair.second })
-    private val proc = EcfProcessor(db, settings, seq, { true }, { signer })
+    private val proc = EcfProcessor(db, settings, seq, { true }, { signer }, allowSimulated = true)
     private val z = ZoneId.systemDefault()
     private val saved = Clock.nowMs
     @After fun reset() { Clock.nowMs = saved }
@@ -114,7 +114,7 @@ class QaFlowTest {
             listOf(31, 32, 34).forEach { sq.add(env, it, 1, 100, "2099-12-31", null) }
             val tt = t(listOf(l("a", 30_000_000, item = null)))   // over the RFCE threshold → full e-CF
             val id = sr.checkout(CheckoutRequest("e$env", tt, listOf(PaymentIn("CARD", tt.totalMinor)), "131000002", "ACME SRL"))
-            EcfProcessor(d, st, sq, { true }, { signer }).prepareAll()
+            EcfProcessor(d, st, sq, { true }, { signer }, allowSimulated = true).prepareAll()
             val q = d.one("SELECT * FROM e_cf_queue WHERE sale_id=?", id)!!
             assertEquals(q.str("last_error"), "SIGNED", q.str("state")); assertEquals(env, q.str("environment"))
             assertTrue(q.str("qr_url"), q.str("qr_url")!!.contains("/" + DgiiEndpoints.envPath(env) + "/"))

@@ -1,5 +1,6 @@
 package com.listo.pos.qa
 
+import com.listo.pos.loadDemo
 import com.listo.pos.JdbcDb
 import com.listo.pos.core.*
 import com.listo.pos.data.*

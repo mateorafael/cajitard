@@ -21,7 +21,7 @@ class XsdValidationTest {
     private val db = JdbcDb.migrated(); private val settings = SettingsRepo(db); private val seq = SequenceRepo(db)
     private val sales = SalesRepo(db, FiscalRepo(db), CashRepo(db), settings)
     private val signer = RsaXmlDsigSigner({ TestCert.pair.first }, { TestCert.pair.second })
-    private val proc = EcfProcessor(db, settings, seq, { true }, { signer })
+    private val proc = EcfProcessor(db, settings, seq, { true }, { signer }, allowSimulated = true)
     private val out = File("build/ecf-samples").apply { mkdirs() }
 
     private fun errors(xsd: String, xml: String): List<String> {

@@ -46,13 +46,18 @@ class EcfProcessor(
     private val hasCertificate: () -> Boolean, private val signer: () -> XmlSigner,
     private val validator: XsdValidator = StructuralValidator,
     private val secret: (String) -> String = { it },
+    /** The simulated "DEMO" mode exists only for tests. The app passes false: an old "DEMO" setting is treated as not configured. */
+    private val allowSimulated: Boolean = false,
+    /** Tests only: a stand-in for the DGII/provider transport. */
+    private val testTransport: FiscalTransport? = null,
 ) {
+    private fun config(): DgiiConfig = DgiiConfig.load(settings, secret).let { if (it.mode == "DEMO" && !allowSimulated) it.copy(mode = "NONE") else it }
     private val zone get() = ZoneId.systemDefault()
     private val dmy = DateTimeFormatter.ofPattern("dd-MM-yyyy")
     private val dmyhms = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss")
 
     fun setupStatus(): SetupStatus {
-        val c = DgiiConfig.load(settings, secret)
+        val c = config()
         val env = c.env
         return SetupStatus(
             business = settings.business()?.let { !it.address.isNullOrBlank() } == true,   // DireccionEmisor is mandatory in the XSD
@@ -62,16 +67,16 @@ class EcfProcessor(
             tested = c.connectionTestedOk, mode = c.mode)
     }
 
-    fun transport(c: DgiiConfig = DgiiConfig.load(settings, secret)): FiscalTransport? = when (c.mode) {
+    fun transport(c: DgiiConfig = config()): FiscalTransport? = testTransport ?: when (c.mode) {
         "DIRECT" -> DgiiDirectTransport(c.endpoints, signer())
         "PROVIDER" -> GenericProviderTransport(c.providerUrl, c.providerKey)
-        "DEMO" -> SimulatedTransport()
+        "DEMO" -> if (allowSimulated) SimulatedTransport() else null
         else -> null
     }
 
     /** Allocate e-NCF, build, validate and (direct/demo) sign every PENDING_SETUP row that can be prepared now. */
     fun prepareAll(): Int {
-        val c = DgiiConfig.load(settings, secret); val biz = settings.business() ?: return 0
+        val c = config(); val biz = settings.business() ?: return 0
         if (c.mode == "NONE") return 0
         val signs = c.mode != "PROVIDER"
         if (signs && !hasCertificate()) return 0

@@ -207,11 +207,6 @@ private fun saveBiz(vm: AppVm, w: WizState) {
 @Composable private fun StepHola(vm: AppVm, next: () -> Unit) {
     Para(vm.t("wiz_pos_works"), C.Muted)
     NextButton(vm, label = vm.t("wz_start"), onClick = next)
-    Section(vm.t("demo_mode")); Para(vm.t("demo_mode_help"), C.Muted)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlineBubble(vm.t("demo_on")) { vm.io { settings.set("dgii.mode", "DEMO") }; vm.refreshSetup() }
-        OutlineBubble(vm.t("demo_off")) { vm.io { if (settings.get("dgii.mode") == "DEMO") settings.set("dgii.mode", "NONE") }; vm.refreshSetup() }
-    }
 }
 
 @Composable private fun StepNombre(vm: AppVm, w: WizState, next: () -> Unit) {

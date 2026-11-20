@@ -1,5 +1,26 @@
 # Reporte QA — CajitaRD APK (Android)
 
+## 0.9.22 (versionCode 34) — sin demo
+
+Fecha: 20 nov 2026. La suite completa tiene **327 pruebas, 0 fallas** (7 nuevas: `qa/QaR22Test.kt`, `qa/QaR22JdbcTest.kt` y `qa/QaR22ComposeTest.kt`).
+
+- Quité el botón **"Cargar ejemplos"** de la pantalla de inicio vacía y quité **"Modo demostración"** (Encender/Apagar) del paso 1 del asistente DGII. También borré sus textos y el código que cargaba los ejemplos.
+- **Instalaciones viejas con el modo demo encendido:** al abrir la app se apaga solo y no se borra nada: ni productos, ni ventas, ni comprobantes. Queda en proveedor si hay uno configurado, en certificado propio si hay certificado, y si no, "sin configurar" (las ventas esperan a que termines la configuración DGII).
+- **Aunque quede guardado, la app ya no simula nada:** no hay transporte simulado, la configuración no cuenta como "lista" y nada se marca como enviado.
+- Los comprobantes que se hicieron con el modo demo antes siguen diciendo "SIMULADO - SIN VALIDEZ FISCAL" en el recibo, porque nunca llegaron a la DGII. Los demás no. **No los volví a enviar a la DGII.**
+- Las pruebas que usaban los productos de ejemplo ahora los crean con un fixture que existe solo en las pruebas (`TestSupport.loadDemo`).
+- La foto de la guía "Probar conexión" mostraba "Modo demostración". Ahora muestra una conexión exitosa con la DGII, hecha con una DGII falsa dentro de la prueba. También tomé de nuevo las fotos del paso 1 y del inicio, y regeneré la guía PDF.
+- Bug arreglado: al abrir la app, el arranque podía tocar campos de la pantalla que todavía no existían (por ejemplo, el aviso de importación). En las pruebas eso daba un fallo de vez en cuando. Ahora el arranque se ejecuta al final, cuando ya todo está listo.
+- De paso: "Primero complete el paso 2" ahora dice "Primero completa el paso 2" (tú).
+
+Capturas:
+- Inicio vacío sin "Cargar ejemplos": `screens/qa/inicio-vacio-sin-ejemplos.png`
+- Paso 1 de la DGII sin "Modo demostración": `screens/qa/dgii-paso1-sin-demostracion.png`
+
+Publicado: `latest.json` en vivo dice versionCode 34 / 0.9.22. SHA-256 del APK: `6524c34f44b3c0a4eff3369737ddd9ab4bb80a167f69f970d8f1cb57dad37d94`, igual al APK descargado en vivo. aapt2: com.listo.pos v34 0.9.22. Firma: el certificado de siempre (a7e11279…).
+
+---
+
 ## 0.9.21 (versionCode 33) — respuestas de Rafael aplicadas
 
 Fecha: 20 nov 2026. La suite completa tiene **320 pruebas, 0 fallas**: 16 pruebas nuevas en `qa/QaR21Test.kt` y `qa/QaR21ComposeTest.kt`, más una de XSD.

@@ -16,7 +16,7 @@ class EcfTest {
     val settings = SettingsRepo(db); val seq = SequenceRepo(db)
     val sales = SalesRepo(db, FiscalRepo(db), CashRepo(db), settings)
     val signer = RsaXmlDsigSigner({ TestCert.pair.first }, { TestCert.pair.second })
-    val proc = EcfProcessor(db, settings, seq, { true }, { signer })
+    val proc = EcfProcessor(db, settings, seq, { true }, { signer }, allowSimulated = true)
 
     private fun sell(key: String, rnc: String? = null): String {
         val t = CartMath.totals(listOf(CartLine("a", null, "Café & pan <grande>", qtyMilli = 2000, unitPriceMinor = 7500, taxClass = TaxClass.ITBIS_STANDARD, taxBp = 1800)))

@@ -1,5 +1,6 @@
 package com.listo.pos
 
+import com.listo.pos.core.UuidV7
 import com.listo.pos.data.*
 import java.io.File
 import java.security.KeyStore
@@ -62,4 +63,26 @@ object TestCert {
         val ks = KeyStore.getInstance("PKCS12").apply { f.inputStream().use { load(it, "testpass".toCharArray()) } }
         ks.getKey("t", "testpass".toCharArray()) as PrivateKey to ks.getCertificate("t") as X509Certificate
     }
+}
+
+/**
+ * Test-only sample catalog (the app no longer ships "Cargar ejemplos"): 3 folders + 6 products with built-in pictures.
+ * Idempotent: does nothing if any product exists.
+ */
+fun CatalogRepo.loadDemo(): Int {
+    if (items().isNotEmpty()) return 0
+    val drinks = UuidV7.new(); val food = UuidV7.new(); val grocery = UuidV7.new()
+    upsertCategory(Category(drinks, "Bebidas", "Drinks", null, 0, "drinks"))
+    upsertCategory(Category(food, "Comida", "Food", null, 1, "food"))
+    upsertCategory(Category(grocery, "Colmado", "Groceries", null, 2, "grocery"))
+    val demo = listOf(
+        Triple("Café", "Coffee", Triple(drinks, 5000L, "coffee")), Triple("Refresco", "Soda", Triple(drinks, 6000L, "soda")),
+        Triple("Pan", "Bread", Triple(food, 1000L, "bread")), Triple("Empanada", "Empanada", Triple(food, 7500L, "empanada")),
+        Triple("Guineo", "Banana", Triple(grocery, 1500L, "banana")), Triple("Arroz (lb)", "Rice (lb)", Triple(grocery, 4500L, "rice")))
+    demo.forEachIndexed { i, (es, en, x) ->
+        val bulk = x.third == "rice"
+        upsertItem(Item(UuidV7.new(), x.first, es, en, if (bulk) "BULK" else "PRODUCT", if (bulk) "LB" else "UND", x.second, true, null,
+            if (bulk) com.listo.pos.core.TaxClass.ITBIS_EXEMPT else com.listo.pos.core.TaxClass.ITBIS_STANDARD, false, i, null, x.third))
+    }
+    return demo.size
 }

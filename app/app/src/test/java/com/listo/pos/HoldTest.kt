@@ -13,7 +13,7 @@ class HoldTest {
     val sales = SalesRepo(db, FiscalRepo(db), CashRepo(db), settings)
     val inv = InvoiceRepo(db)
     val signer = RsaXmlDsigSigner({ TestCert.pair.first }, { TestCert.pair.second })
-    val proc = EcfProcessor(db, settings, seq, { true }, { signer })
+    val proc = EcfProcessor(db, settings, seq, { true }, { signer }, allowSimulated = true)
     val min = 60_000L
 
     private fun sell(key: String, price: Long = 7500): String {

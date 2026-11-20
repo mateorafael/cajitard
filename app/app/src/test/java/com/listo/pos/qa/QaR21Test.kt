@@ -1,5 +1,6 @@
 package com.listo.pos.qa
 
+import com.listo.pos.loadDemo
 import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider

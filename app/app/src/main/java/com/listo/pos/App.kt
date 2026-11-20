@@ -15,7 +15,7 @@ class ListoApp : Application()
 /** Manual DI container. Built lazily off the main thread (see MainActivity). */
 class Graph private constructor(ctx: Context) {
     val db = AndroidDb(ctx.applicationContext).also { it.migrate() }
-    val settings = SettingsRepo(db)
+    val settings = SettingsRepo(db).also { DemoOff.apply(it, CertStore.has()) }
     val fiscal = FiscalRepo(db)
     val catalog = CatalogRepo(db)
     val seq = SequenceRepo(db)
@@ -27,7 +27,7 @@ class Graph private constructor(ctx: Context) {
     val invoices = InvoiceRepo(db)
     val ecf = EcfProcessor(db, settings, seq, { CertStore.has() },
         { if (CertStore.has()) RsaXmlDsigSigner({ CertStore.key() }, { CertStore.cert() }) else NoSigner },
-        secret = { CertStore.decrypt(it) })
+        secret = { CertStore.decrypt(it) }, testTransport = transportForTests)
     val received = com.listo.pos.relay.ReceivedRepo(db)
     /** Incoming e-CF from suppliers via CajitaRD Relay; ARECF signed with the same Keystore certificate (never leaves the device). */
     val incoming = com.listo.pos.relay.IncomingDocs(db, received, { settings.business()?.rnc },
@@ -35,6 +35,8 @@ class Graph private constructor(ctx: Context) {
 
     companion object {
         @Volatile private var g: Graph? = null
+        /** Tests only (screenshot of "Probar conexión"): stands in for the DGII. Never set by the app. */
+        @Volatile var transportForTests: com.listo.pos.ecf.FiscalTransport? = null
         fun get(ctx: Context): Graph = g ?: synchronized(this) { g ?: Graph(ctx).also { g = it } }
         /** Closes and forgets the current graph (used by Respaldo restore before swapping the DB file). */
         fun reset() = synchronized(this) { g?.db?.close(); g = null }

@@ -15,7 +15,7 @@ class SaleTogglesTest {
     private val db = JdbcDb.migrated(); private val settings = SettingsRepo(db); private val seq = SequenceRepo(db)
     private val sales = SalesRepo(db, FiscalRepo(db), CashRepo(db), settings)
     private val signer = RsaXmlDsigSigner({ TestCert.pair.first }, { TestCert.pair.second })
-    private val proc = EcfProcessor(db, settings, seq, { true }, { signer })
+    private val proc = EcfProcessor(db, settings, seq, { true }, { signer }, allowSimulated = true)
 
     // Product settings no longer matter: an "ITBIS included" 18% item and an exempt item are both treated as prices without ITBIS.
     private val cart = listOf(

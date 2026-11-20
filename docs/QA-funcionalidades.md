@@ -24,8 +24,9 @@ Debe funcionar así: creas productos con precio sin ITBIS, foto, carpeta y opcio
 1. Crear, editar y archivar productos [RepoTest]
 2. Las opciones suman al precio [m8]
 3. Borrar carpeta deja los productos arriba [m7, v18]
-4. Imágenes y datos de demostración [ImagesDemoTest]; la demo carga una sola vez y trae carpetas [m6]
-5. Importar catálogo; un paquete malo no cambia nada [CatalogImportTest]
+4. Imágenes de productos [ImagesDemoTest]. Desde la 0.9.22 la app **no trae datos de ejemplo**: el catálogo de ejemplo existe solo dentro de las pruebas (`TestSupport.loadDemo`) [m6]
+5. La pantalla de inicio vacía no tiene "Cargar ejemplos" [e01]
+6. Importar catálogo; un paquete malo no cambia nada [CatalogImportTest]
 
 ## F03. Productos por peso
 Debe funcionar así: vendes 1.25 lb y cada línea se redondea por separado.
@@ -164,6 +165,8 @@ Debe funcionar así: un asistente de pasos te guía con RNC, certificado .p12 y 
 1. Pantallas y textos del asistente [DgiiShotsTest, V8Test]
 2. Certificado y firma [EcfTest]
 
+Sin modo demostración (0.9.22): el paso 1 ya no tiene "Modo demostración" [e02]. Si una instalación vieja lo tenía encendido, al abrir la app se apaga sin borrar nada: queda en proveedor si hay uno configurado, en certificado propio si hay certificado, y si no, "sin configurar" [d01, d03]. La app nunca simula envíos [d02]. Solo los comprobantes que de verdad se simularon antes siguen diciendo SIMULADO [d04]. No quedan textos de demo [d05].
+
 ## F20. Recibidas (relay)
 Debe funcionar así: los e-CF que otros te envían llegan por el relay y se guardan con su acuse.
 1. Recepción, firma y aprobación [RelayTest]
@@ -243,5 +246,6 @@ Debe funcionar así: al actualizar desde cualquier versión vieja no se pierden 
 | I-22 | Propina × Cuadre × Reportes × Caja | r08 |
 | I-23 | Dividir pago × Métodos × Caja | r09, r10, c04 |
 | I-24 | Suscripción × RNC DGII | c03, r11 |
+| I-25 | Modo demo viejo × Configuración DGII × Cola e-CF × Recibo | d01–d04 |
 
-Total de pruebas nuevas (QA): 90 en la 0.9.20, más 16 en la 0.9.21 (QaR21Test, QaR21ComposeTest y una de XSD): 106. Se suman a las pruebas que ya había.
+Total de pruebas nuevas (QA): 90 en la 0.9.20, más 16 en la 0.9.21 (QaR21Test, QaR21ComposeTest y una de XSD), más 7 en la 0.9.22 (QaR22Test, QaR22JdbcTest, QaR22ComposeTest): 113. Se suman a las pruebas que ya había.

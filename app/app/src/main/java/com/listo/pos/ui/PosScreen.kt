@@ -225,7 +225,6 @@ private fun EmptyCatalog(vm: AppVm, modifier: Modifier, onNewFolder: () -> Unit)
                 Spacer(Modifier.height(12.dp))
                 BubbleButton(t("add_first_folder"), Modifier.fillMaxWidth().height(96.dp), color = C.Accent, textColor = C.Ink, icon = Icons.Rounded.CreateNewFolder) { onNewFolder() }
                 Text(t("folder_explain"), fontSize = 16.sp, color = C.Muted, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
-                OutlineBubble(t("load_demo"), Modifier.fillMaxWidth(), icon = Icons.Rounded.AutoAwesome) { vm.loadDemo() }
             }
         }
     }

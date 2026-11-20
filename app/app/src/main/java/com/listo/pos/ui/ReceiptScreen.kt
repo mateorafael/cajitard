@@ -30,7 +30,7 @@ object ReceiptLoader {
     fun load(g: Graph, saleId: String, es: Boolean): ReceiptData {
         val s = g.sales.sale(saleId)!!; val q = g.ecf.queueRow(saleId); val b = g.settings.business()
         val pays = g.sales.payments(saleId)
-        val sim = g.settings.get("dgii.mode") == "DEMO"
+        val sim = q?.str("track_id")?.startsWith("SIM-") == true   // old simulated documents keep saying SIMULADO; nothing new can be simulated
         val lines = g.sales.lines(saleId)
         val rate = lines.filter { (it.long("itbis_minor") ?: 0L) != 0L }.mapNotNull { it.int("tax_rate_bp") }.distinct().singleOrNull()
         return ReceiptData(

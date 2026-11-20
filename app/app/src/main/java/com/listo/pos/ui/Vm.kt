@@ -78,23 +78,6 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     /** Generated once per checkout attempt so a double tap / retry never double-books the sale. */
     var checkoutKey: String = UuidV7.new(); private set
 
-    init {
-        viewModelScope.launch {
-            val graph = withContext(Dispatchers.IO) { Graph.get(app) }   // DB open + migrations off the main thread
-            lang = withContext(Dispatchers.IO) { graph.settings.get("ui.lang") } ?: "es"
-            tipOn = withContext(Dispatchers.IO) { graph.settings.get("tip.enabled") } == "1"
-            itbis16On = withContext(Dispatchers.IO) { graph.settings.get("itbis16.enabled") } == "1"; itbis16Saved = itbis16On
-            itbisOn = !itbis16On && withContext(Dispatchers.IO) { graph.settings.get("itbis.enabled") } != "0"; itbisSaved = itbisOn
-            g = graph
-            reloadCatalog(); refreshSetup()
-            importPending(app)
-            subLoad()
-            launch { while (true) { subTick = clock(); kotlinx.coroutines.delay(60_000) } }
-            io { cash.currentOrOpen() }        // the cash session is automatic and invisible (fondo 0 unless set later)
-            runCatching { EcfWorker.schedule(app) }
-            if (wantRelay) relayStart()
-        }
-    }
 
     // ---------- CajitaRD Relay: connected only while the app is on screen ----------
     var relayState by mutableStateOf<RelayClient.State?>(null)
@@ -391,7 +374,6 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         reloadCatalog()
     }
 
-    fun loadDemo() = io { catalog.loadDemo(); withContext(Dispatchers.Main) { reloadCatalog() } }
     fun addOpenAmount(amountMinor: Long, desc: String, tc: TaxClass) {
         cart = cart + CartLine(UuidV7.new(), null, desc, "UND", 1000, amountMinor, tc, rate(tc), isOpenAmount = true) // typed amount is without ITBIS, like every price: the ITBIS switch adds 18% on top
     }
@@ -445,6 +427,25 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         EcfWorker.kick(getApplication())
         ecf.holdEndMs(id)?.let { EcfWorker.kickAt(getApplication(), id, it) }
         withContext(Dispatchers.Main) { clearCart(); stack.clear(); stack.add(Screen.Pos); stack.add(Screen.Receipt(id)) }
+    }
+
+    // Runs last, so every property above is initialized before the start-up coroutine can touch it.
+    init {
+        viewModelScope.launch {
+            val graph = withContext(Dispatchers.IO) { Graph.get(app) }   // DB open + migrations off the main thread
+            lang = withContext(Dispatchers.IO) { graph.settings.get("ui.lang") } ?: "es"
+            tipOn = withContext(Dispatchers.IO) { graph.settings.get("tip.enabled") } == "1"
+            itbis16On = withContext(Dispatchers.IO) { graph.settings.get("itbis16.enabled") } == "1"; itbis16Saved = itbis16On
+            itbisOn = !itbis16On && withContext(Dispatchers.IO) { graph.settings.get("itbis.enabled") } != "0"; itbisSaved = itbisOn
+            g = graph
+            reloadCatalog(); refreshSetup()
+            importPending(app)
+            subLoad()
+            launch { while (true) { subTick = clock(); kotlinx.coroutines.delay(60_000) } }
+            io { cash.currentOrOpen() }        // the cash session is automatic and invisible (fondo 0 unless set later)
+            runCatching { EcfWorker.schedule(app) }
+            if (wantRelay) relayStart()
+        }
     }
 }
 

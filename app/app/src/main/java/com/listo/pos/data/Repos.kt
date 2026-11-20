@@ -80,24 +80,6 @@ class CatalogRepo(private val db: Db) {
            tax_class=excluded.tax_class,track_stock=excluded.track_stock,sort_order=excluded.sort_order,image_path=excluded.image_path,art=excluded.art,description=excluded.description,updated_at=excluded.updated_at""",
         i.id, i.categoryId, i.name, i.nameEn, i.kind, i.unit, i.priceMinor, i.priceIncludesTax, i.costMinor, i.taxClass.name, i.trackStock, i.sort, i.image, i.art, i.description, Clock.iso(), Clock.iso())
 
-    /** First-run sample catalog (prices include 18% ITBIS). Idempotent: does nothing if any item exists. */
-    fun loadDemo(): Int = db.tx {
-        if (db.scalarLong("SELECT COUNT(*) FROM items") > 0) return@tx 0
-        val drinks = UuidV7.new(); val food = UuidV7.new(); val grocery = UuidV7.new()
-        upsertCategory(Category(drinks, "Bebidas", "Drinks", null, 0, "drinks"))
-        upsertCategory(Category(food, "Comida", "Food", null, 1, "food"))
-        upsertCategory(Category(grocery, "Colmado", "Groceries", null, 2, "grocery"))
-        val demo = listOf(
-            Triple("Café", "Coffee", Triple(drinks, 5000L, "coffee")), Triple("Refresco", "Soda", Triple(drinks, 6000L, "soda")),
-            Triple("Pan", "Bread", Triple(food, 1000L, "bread")), Triple("Empanada", "Empanada", Triple(food, 7500L, "empanada")),
-            Triple("Guineo", "Banana", Triple(grocery, 1500L, "banana")), Triple("Arroz (lb)", "Rice (lb)", Triple(grocery, 4500L, "rice")))
-        demo.forEachIndexed { i, (es, en, x) ->
-            val bulk = x.third == "rice"
-            upsertItem(Item(UuidV7.new(), x.first, es, en, if (bulk) "BULK" else "PRODUCT", if (bulk) "LB" else "UND", x.second, true, null,
-                if (bulk) TaxClass.ITBIS_EXEMPT else TaxClass.ITBIS_STANDARD, false, i, null, x.third))
-        }
-        demo.size
-    }
     fun deactivateItem(id: String) = db.exec("UPDATE items SET is_active=0, updated_at=? WHERE id=?", Clock.iso(), id)
 
     fun optionGroupsFor(itemId: String): List<OptionGroup> = db.query(
@@ -467,4 +449,16 @@ class AnalyticsRepo(private val db: Db) {
     }
     fun salesRows(month: String) = db.query("""SELECT s.created_at, s.kind, q.encf, s.ecf_type, s.buyer_rnc, s.subtotal_minor, s.discount_minor, s.taxable_minor,
           s.exempt_minor, s.itbis_minor, s.total_minor, q.state FROM sales s LEFT JOIN e_cf_queue q ON q.sale_id=s.id WHERE substr(datetime(s.created_at,'localtime'),1,7)=? AND s.id $live ORDER BY s.created_at""", month)
+}
+
+/**
+ * The demo mode ("Modo demostración") is gone from the app. An install that still has dgii.mode=DEMO goes back to its real
+ * setup, without touching any data: provider if one is configured, own certificate if one is installed, otherwise not configured.
+ */
+object DemoOff {
+    fun apply(s: SettingsRepo, hasCertificate: Boolean): String? {
+        if (s.get("dgii.mode") != "DEMO") return null
+        val mode = when { !s.get("dgii.provider.url").isNullOrBlank() -> "PROVIDER"; hasCertificate -> "DIRECT"; else -> "NONE" }
+        s.set("dgii.mode", mode); return mode
+    }
 }
