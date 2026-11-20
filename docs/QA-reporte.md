@@ -1,5 +1,17 @@
 # Reporte QA — CajitaRD APK (Android)
 
+## 0.9.23 (versionCode 35) — hora de RD en Ventas y tú
+
+Fecha: 20 nov 2026. La suite completa tiene **329 pruebas, 0 fallas** (2 nuevas: `i6_sale_dates_use_dominican_time_not_raw_utc` en `qa/QaI18nTest.kt` y `qa/QaR23ComposeTest.kt`).
+
+- **Ventas** ya no muestra la fecha cruda en UTC (por ejemplo `2026-11-20T16:30`). Ahora sale en hora de República Dominicana (`America/Santo_Domingo`, UTC-4), en el mismo formato `dd/MM/yy HH:mm` de Mis facturas y Recibidas. El mismo arreglo está en **Envíos a la DGII**. Los recibos, el Cuadre y Mis facturas/Recibidas también formatean en hora de RD (antes usaban la zona del aparato).
+- **9 textos** que todavía hablaban de "usted" pasaron a tú: *Consulta* (antes Consulte), *si lo dejas vacío*, *llénalo*, *Emparéjala*, *Cierra RLabel*, *Activa "Controlar inventario"*, *Cuando escribes el RNC*, *si cambias de equipo, impórtalo*, *Empareja / elige / cierra*. No toqué textos oficiales de la DGII ni frases impersonales ("Debe haber en caja").
+- La prueba de idioma ahora también busca esas formas formales. Captura de Ventas con una venta a las 16:30 UTC, que se ve a las 12:30 de RD: `screens/qa/ventas-hora-rd.png`.
+
+Publicado: `latest.json` en vivo dice versionCode 35 / 0.9.23. SHA-256 del APK: `e44444709367468fe2100493c94015bafbd582aef53e9d2cc381e4d9591ea503`, igual al APK descargado en vivo. aapt2: com.listo.pos v35 0.9.23. Firma: el certificado de siempre (a7e11279…).
+
+---
+
 ## 0.9.22 (versionCode 34) — sin demo
 
 Fecha: 20 nov 2026. La suite completa tiene **327 pruebas, 0 fallas** (7 nuevas: `qa/QaR22Test.kt`, `qa/QaR22JdbcTest.kt` y `qa/QaR22ComposeTest.kt`).

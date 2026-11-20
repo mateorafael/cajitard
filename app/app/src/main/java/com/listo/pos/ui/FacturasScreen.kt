@@ -45,8 +45,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 enum class InvPeriod { TODAY, WEEK, MONTH, LAST_MONTH, CUSTOM }
 
@@ -66,8 +64,6 @@ class InvUi {
     }
 }
 
-private val dt = DateTimeFormatter.ofPattern("dd/MM/yy HH:mm")
-fun localTime(iso: String): String = runCatching { dt.format(Instant.parse(iso).atZone(ZoneId.systemDefault())) }.getOrDefault(iso)
 private fun pillColor(s: InvStatus) = when (s) { InvStatus.ACCEPTED -> C.Ok; InvStatus.PENDING -> C.Warn; InvStatus.REJECTED -> C.Danger; InvStatus.NOT_SETUP -> C.Muted; InvStatus.VOIDED -> C.Muted }
 private fun statusKey(s: InvStatus?) = when (s) { null -> "inv_all"; InvStatus.ACCEPTED -> "inv_accepted"; InvStatus.PENDING -> "inv_pending"; InvStatus.REJECTED -> "inv_rejected"; InvStatus.NOT_SETUP -> "inv_not_setup"; InvStatus.VOIDED -> "inv_voided" }
 private fun pillKey(s: InvStatus) = "inv_s_" + s.name.lowercase()

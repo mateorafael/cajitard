@@ -82,7 +82,7 @@ fun QueueScreen(vm: AppVm) {
                 val state = r.str("state")!!
                 Column(Modifier.padding(vertical = 6.dp)) {
                     Text("${r.str("encf") ?: "—"} · E${r.int("ecf_type")} · ${t("q_$state")}", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Para("${r.str("created_at")?.take(16)} · ${t("attempts")}: ${r.int("attempts")}" + (r.str("last_error")?.let { " · $it" } ?: ""), C.Muted)
+                    Para("${r.str("created_at")?.let(::localTime)} · ${t("attempts")}: ${r.int("attempts")}" + (r.str("last_error")?.let { " · $it" } ?: ""), C.Muted)
                     if (state in setOf("FAILED_RETRYABLE", "DEAD", "REJECTED")) OutlineBubble(t("retry")) { val id = r.str("id")!!; vm.io { ecf.retryNow(id) }; EcfWorker.kick(ctx); tick++ }
                 }
             }
@@ -102,7 +102,7 @@ fun SalesScreen(vm: AppVm) {
             items(list, key = { it.str("id")!! }) { r ->
                 Row(Modifier.heightIn(min = 72.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("${r.str("created_at")?.take(16)} · ${Money.formatRd((r.long("total_minor") ?: 0) + (r.long("tip_minor") ?: 0))}", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("${r.str("created_at")?.let(::localTime)} · ${Money.formatRd((r.long("total_minor") ?: 0) + (r.long("tip_minor") ?: 0))}", fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         Para((if (r.str("kind") == "REFUND") t("refund") + " · " else "") + (r.str("encf") ?: "") + " · " + t("q_" + (r.str("ecf_state") ?: "")), C.Muted)
                     }
                     OutlineBubble(t("view")) { vm.go(Screen.Receipt(r.str("id")!!)) }

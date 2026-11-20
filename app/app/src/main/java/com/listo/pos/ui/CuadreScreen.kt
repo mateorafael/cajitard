@@ -66,9 +66,9 @@ import java.util.Locale
 /** Local time / date for the cuadre ("8:15 a. m.", "lun 9 nov"). */
 object CuadreFmt {
     private fun loc(lang: String) = if (lang == "en") Locale.US else Locale.forLanguageTag("es-DO")
-    fun time(iso: String, lang: String, z: ZoneId = ZoneId.systemDefault()): String =
+    fun time(iso: String, lang: String, z: ZoneId = DrTime.zone): String =
         DateTimeFormatter.ofPattern("h:mm a", loc(lang)).format(Instant.parse(iso).atZone(z))
-    fun day(iso: String, lang: String, z: ZoneId = ZoneId.systemDefault()): String =
+    fun day(iso: String, lang: String, z: ZoneId = DrTime.zone): String =
         DateTimeFormatter.ofPattern(if (lang == "en") "EEE MMM d" else "EEE d 'de' MMM", loc(lang)).format(Instant.parse(iso).atZone(z))
 
     /** The small summary that is printed or shared: label/value pairs. */
@@ -305,7 +305,7 @@ private fun RefundsSection(v: Cuadre.View, t: (String) -> String, lang: String, 
 @Composable
 private fun RefundRow(r: Cuadre.Refund, t: (String) -> String, lang: String, wide: Boolean, onOpenSale: (String) -> Unit) {
     val sale = (r.originalEncf?.let { t("cq_sale_encf").format(it) } ?: t("cq_sale_at").format(CuadreFmt.time(r.originalAt, lang))) +
-        " · " + Money.formatRd(r.originalTotal) + (if (Cuadre.localDate(r.originalAt, ZoneId.systemDefault()) != Cuadre.localDate(r.at, ZoneId.systemDefault()))
+        " · " + Money.formatRd(r.originalTotal) + (if (Cuadre.localDate(r.originalAt, DrTime.zone) != Cuadre.localDate(r.at, DrTime.zone))
             " · " + CuadreFmt.day(r.originalAt, lang) else "")
     val info: @Composable ColumnScope.() -> Unit = {
         Text(sale, fontSize = 17.sp, color = C.Muted)

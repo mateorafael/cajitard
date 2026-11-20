@@ -22,9 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 object ReceiptLoader {
     fun load(g: Graph, saleId: String, es: Boolean): ReceiptData {
@@ -36,7 +33,7 @@ object ReceiptLoader {
         return ReceiptData(
             b?.tradeName ?: b?.legalName ?: g.settings.get("biz.display") ?: "CajitaRD", b?.rnc, b?.address, b?.phone,
             s.str("kind")!!, s.int("ecf_type")!!, q?.str("encf"),
-            DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm").format(Instant.parse(s.str("created_at")).atZone(ZoneId.systemDefault())),
+            DrTime.receipt(s.str("created_at")!!),
             s.str("buyer_rnc"), s.str("buyer_name"),
             lines.map { ReceiptData.Line(Money.formatQty(it.long("qty_milli")!!), it.str("description")!!, it.long("gross_minor")!!) },
             s.long("subtotal_minor")!!, s.long("discount_minor")!!, s.long("itbis_minor")!!, s.long("total_minor")!! + (s.long("tip_minor") ?: 0),
