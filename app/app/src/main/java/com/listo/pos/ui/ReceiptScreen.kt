@@ -31,16 +31,18 @@ object ReceiptLoader {
         val s = g.sales.sale(saleId)!!; val q = g.ecf.queueRow(saleId); val b = g.settings.business()
         val pays = g.sales.payments(saleId)
         val sim = g.settings.get("dgii.mode") == "DEMO"
+        val lines = g.sales.lines(saleId)
+        val rate = lines.filter { (it.long("itbis_minor") ?: 0L) != 0L }.mapNotNull { it.int("tax_rate_bp") }.distinct().singleOrNull()
         return ReceiptData(
             b?.tradeName ?: b?.legalName ?: g.settings.get("biz.display") ?: "CajitaRD", b?.rnc, b?.address, b?.phone,
             s.str("kind")!!, s.int("ecf_type")!!, q?.str("encf"),
             DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm").format(Instant.parse(s.str("created_at")).atZone(ZoneId.systemDefault())),
             s.str("buyer_rnc"), s.str("buyer_name"),
-            g.sales.lines(saleId).map { ReceiptData.Line(Money.formatQty(it.long("qty_milli")!!), it.str("description")!!, it.long("gross_minor")!!) },
+            lines.map { ReceiptData.Line(Money.formatQty(it.long("qty_milli")!!), it.str("description")!!, it.long("gross_minor")!!) },
             s.long("subtotal_minor")!!, s.long("discount_minor")!!, s.long("itbis_minor")!!, s.long("total_minor")!! + (s.long("tip_minor") ?: 0),
             pays.map { I18n.t(if (es) "es" else "en", it.str("method")!!) to it.long("amount_minor")!! }, pays.sumOf { it.long("change_minor") ?: 0 },
             q?.str("qr_url"), q?.str("security_code"), q?.str("signed_at"), if (sim) "SIMULATED" else q?.str("state"), q?.int("is_contingency") == 1,
-            g.settings.get("receipt.footer"), s.long("tip_minor") ?: 0)
+            g.settings.get("receipt.footer"), s.long("tip_minor") ?: 0, rate)
     }
 
     fun logo(ctx: Context, paperMm: Int, lang: String? = null): Block.Raster? {

@@ -71,19 +71,20 @@ p1 = '''
 <li>Toca <span class="btn">Tomar foto</span> o <span class="btn">Escoger foto</span>.</li>
 <li>Escribe el <b>Nombre</b> y el <b>Precio</b>. Toca <span class="btn g">Guardar</span>.</li></ol>
 <img class="shot" src="v8/v8-carpeta.png">
-<div class="tip"><b>El precio que pones es sin ITBIS.</b> Al final de la venta, el interruptor <b>18% ITBIS</b> le suma el 18% al total y <b>10% Propina legal</b> suma el 10%, si lo usas. ¿Una venta no lleva ITBIS? Apaga el interruptor.</div>
+<div class="tip"><b>El precio que pones es sin ITBIS.</b> Al final de la venta, el interruptor <b>18% ITBIS</b> le suma el 18% al total; si vendes canasta básica, usa <b>16% ITBIS (canasta básica)</b> en su lugar (nunca los dos). <b>10% Propina legal</b> suma el 10%, si lo usas. ¿Una venta no lleva ITBIS? Apaga los dos de ITBIS.</div>
 <div class="tip"><b>¿Quieres cambiar o borrar un producto?</b> <b>Opciones → Editar productos</b>.</div>
 <div class="step pb"><div class="num">5</div><h2>Haz una venta</h2></div>
 <ol><li>Toca la foto del producto. Cada toque suma uno. ¿Algo sin producto? Toca <b>Otro monto</b>.</li>
 <li>Toca <span class="btn g">COBRAR</span> y escoge: <b>Efectivo</b>, <b>Tarjeta</b>, <b>Transferencia</b> o <b>Crédito</b>.</li>
 <li>En efectivo, toca lo que te dieron (<b>Exacto</b>, 500, 1,000 o 2,000). La <b>Devuelta</b> sale grande.</li>
 <li>Con tarjeta o transferencia puedes anotar la <b>referencia</b> del voucher o del banco. Es opcional.</li>
+<li>¿Paga con dos métodos? Toca <b>Más opciones</b>, escoge el primer método (el que sea), escribe en <b>Monto de esta parte</b> cuánto paga con ese y toca <b>Pagar una parte con este método</b>. Luego cobra el resto con el otro.</li>
 <li>Toca <span class="btn g">Cobrar</span> para terminar.</li></ol>
 <img class="shot" src="v8/3-cobrar.png">
 <div class="step pb"><div class="num">6</div><h2>El cuadre de caja</h2></div>
 <p>Puedes vender sin abrir la caja. El cuadre es opcional. Ve a <b>Opciones → Cuadre de caja</b>. Son 3 pasos:</p>
 <ol><li><b>Abrir caja con</b>: escribe con cuánto efectivo empiezas y toca <span class="btn">OK</span>. Si te equivocaste, toca <b>Corregir</b>.</li>
-<li><b>Ventas en el día</b>: ahí ves cuánto has vendido hoy, en efectivo, con tarjeta o por transferencia. Si hubo <b>devoluciones</b>, sale una línea roja: tócala y ves a qué hora fue, qué se había vendido, qué se devolvió y cuánto dinero se devolvió.</li>
+<li><b>Ventas en el día</b>: ahí ves cuánto has vendido hoy, sin la propina (igual que en <b>Reportes</b>). Si cobras propina, sale aparte junto con el <b>total cobrado con propina</b> y cómo te pagaron: efectivo, tarjeta o transferencia. Si hubo <b>devoluciones</b>, sale una línea roja: tócala y ves a qué hora fue, qué se había vendido, qué se devolvió y cuánto dinero se devolvió.</li>
 <li><b>Cerrar caja</b>: cuenta el efectivo, escríbelo y toca <span class="btn">Cerrar caja</span>. La app te dice si <b>cuadra perfecto</b>, si <b>sobra</b> o si <b>falta</b>.</li></ol>
 <img class="shot" src="v8/cuadre.png">
 <div class="tip"><b>Debe haber</b> = lo que abriste + lo que vendiste en efectivo − lo que devolviste en efectivo. Después de cerrar puedes <b>imprimir</b> o <b>compartir</b> el resumen.</div>

@@ -259,10 +259,11 @@ private fun CartPanel(vm: AppVm, modifier: Modifier, onEdit: (CartLine) -> Unit)
             // Sticky total + pay
             Column(Modifier.fillMaxWidth().background(C.Paper).padding(16.dp)) {
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(bottom = 12.dp))
-                // Prices are without ITBIS; the two toggles add 18% ITBIS and 10% propina on top, right away.
+                // Prices are without ITBIS; the toggles add 18% or 16% ITBIS (never both) and 10% propina on top, right away.
                 if (tot.discountMinor > 0) Row { Text(t("discount"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ok); Text("-" + Money.formatRd(tot.discountMinor), fontSize = 17.sp, color = C.Ok, style = PriceStyle) }
                 Row { Text(t("cart_subtotal"), Modifier.weight(1f), fontSize = 17.sp, color = C.Muted); Text(Money.formatRd(tot.taxableMinor + tot.exemptMinor), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
-                ToggleLine(t("toggle_itbis"), vm.itbisOn, tot.itbisMinor) { vm.setItbis(it) }
+                ToggleLine(t("toggle_itbis"), vm.itbisOn, tot.itbisStdMinor) { vm.setItbis(it) }
+                ToggleLine(t("toggle_itbis16"), vm.itbis16On, tot.itbisRedMinor) { vm.setItbis16(it) }   // canasta básica; turning it on turns 18% off
                 ToggleLine(t("toggle_tip"), vm.tipOn, tot.tipMinor) { vm.setTip(it) }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(t("total"), Modifier.weight(1f), fontSize = 19.sp, color = C.Muted)
@@ -281,6 +282,7 @@ private fun ToggleLine(label: String, on: Boolean, amount: Long, onChange: (Bool
         verticalAlignment = Alignment.CenterVertically) {
         Switch(on, onChange); Spacer(Modifier.width(10.dp))
         Text(label, Modifier.weight(1f), fontSize = 17.sp, color = if (on) C.Ink else C.Muted, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+        Spacer(Modifier.width(8.dp))
         Text((if (on) "+" else "") + Money.formatRd(if (on) amount else 0), fontSize = 17.sp, color = if (on) C.Ink else C.Muted, style = PriceStyle)
     }
 }

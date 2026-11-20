@@ -416,6 +416,7 @@ class CashRepo(private val db: Db) {
                                  FROM sales s LEFT JOIN e_cf_queue q ON q.sale_id=s.id WHERE s.kind IN ('SALE','REFUND') AND s.tip_minor <> 0
                                  AND s.created_at >= ? AND s.created_at < ? AND s.id $live AND (s.kind='SALE' OR q.voided_at IS NULL)""", from, to)
         val tip = tipRows.sumOf { it.long("t") ?: 0 }
+        val salesTip = db.scalarLong("SELECT COALESCE(SUM(s.tip_minor),0) FROM sales s WHERE s.kind='SALE' AND s.created_at >= ? AND s.created_at < ? AND s.id $live", from, to)
         val tipCash = tipRows.sumOf { Cuadre.tipCash(it.long("t") ?: 0, it.long("g") ?: 0, it.long("c") ?: 0) }
         return Cuadre.View(
             salesTotal = mix.values.sum(), byMethod = mix, tickets = tickets, refunds = refunds(from, to),
@@ -424,7 +425,7 @@ class CashRepo(private val db: Db) {
             sessionStartedBeforeToday = s?.str("opened_at")?.let { Cuadre.localDate(it, zone) < today } == true,
             drawer = drawer,
             closed = if (closedToday) Cuadre.Closed(s!!.str("closed_at")!!, s.long("expected_minor")!!, s.long("counted_minor")!!) else null,
-            tip = tip, tipCash = tipCash)
+            tip = tip, tipCash = tipCash, salesTip = salesTip)
     }
     fun entries(session: String) = db.query("SELECT * FROM cash_ledger WHERE session_id=? ORDER BY created_at", session)
 }

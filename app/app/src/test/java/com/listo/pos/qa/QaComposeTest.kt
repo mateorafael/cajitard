@@ -43,7 +43,9 @@ class QaComposeTest {
 
 
     @Test fun v12_banner_texts_and_pay_now() {
-        val vm = vm(); vm.clock = { NOW }; vm.subSnap = SubStore.Snap(view("expired", NOW - D, NOW + 3 * D - 1000), NOW, NOW, null)
+        val vm = vm(); idle()   // let the VM's own start-up (subLoad) finish first, or it can overwrite the snapshot set below
+        vm.subClientFactory = { throw java.io.IOException("offline") }
+        vm.clock = { NOW }; vm.subSnap = SubStore.Snap(view("expired", NOW - D, NOW + 3 * D - 1000), NOW, NOW, null)
         vm.addItem(item(vm, "Café"))
         rule.setContent { ListoTheme { SubBanner(vm) } }; idle(); rule.waitForIdle()
         rule.onNodeWithText("PAGAR SUSCRIPCIÓN", substring = true, useUnmergedTree = true).assertExists()

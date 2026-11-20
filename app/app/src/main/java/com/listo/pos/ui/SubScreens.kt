@@ -126,7 +126,6 @@ fun SubscriptionScreen(vm: AppVm) {
     var identity by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     LaunchedEffect(vm.g, snap.view?.rnc, vm.subTick) { identity = vm.subIdentity() }
     LaunchedEffect(Unit) { vm.subMsg = null; vm.checkSub(force = true) }
-    var annual by remember { mutableStateOf(false) }
     var codeOpen by remember { mutableStateOf(true) }; var code by remember { mutableStateOf("") }
     var rncIn by remember { mutableStateOf("") }; var nameIn by remember { mutableStateOf("") }
     val now = maxOf(vm.clock(), snap.maxSeenMs)
@@ -146,7 +145,7 @@ fun SubscriptionScreen(vm: AppVm) {
         Show.OVERDUE -> t("sub_status_overdue") to C.Danger
     }
     val explain = t(when (show) { Show.ACTIVE -> "sub_explain_active"; Show.UNTIL -> "sub_explain_until"; Show.FREE -> "sub_explain_free"; Show.NONE -> "sub_explain_none"; Show.OVERDUE -> "sub_explain_overdue"; Show.UNKNOWN -> if ((identity.first ?: v?.rnc) == null) "sub_explain_no_rnc" else "sub_explain_unknown" })
-    val monthly = v?.monthlyCents ?: 100000L; val annualC = v?.annualCents ?: 1000000L
+    val monthly = v?.monthlyCents ?: 100000L   // monthly plan only (no annual option on Android)
     val payOk = v?.paymentsAvailable == true
     Column(Modifier.fillMaxSize().background(C.Bg).testTag("sub_screen")) {
         BackBar(t("sub_title"), t("back"), vm::back) { if (vm.subBusy) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 4.dp) }
@@ -186,7 +185,7 @@ fun SubscriptionScreen(vm: AppVm) {
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(vertical = 8.dp))
                 InfoRow(t("sub_rnc"), rnc, t("sub_rnc_help"))
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(vertical = 8.dp))
-                InfoRow(t("sub_price"), t("sub_price_month").format(Money.formatRd(monthly)), t("sub_price_help"), second = t("sub_price_year").format(Money.formatRd(annualC)))
+                InfoRow(t("sub_price"), t("sub_price_month").format(Money.formatRd(monthly)), t("sub_price_help"))
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(vertical = 8.dp))
                 InfoRow(t("sub_next"), if (show == Show.FREE) t("sub_next_free") else if ((show == Show.ACTIVE || show == Show.UNTIL) && v?.periodEnd != null) subDate(lang, v.periodEnd) else "—", t("sub_next_help"))
             }
@@ -194,14 +193,8 @@ fun SubscriptionScreen(vm: AppVm) {
             if (show != Show.FREE && rnc != null) {
                 CardBox {
                     if (!(show == Show.ACTIVE)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            PlanChip(t("sub_plan_month"), t("sub_price_month").format(Money.formatRd(monthly)), !annual, Modifier.weight(1f)) { annual = false }
-                            PlanChip(t("sub_plan_year"), t("sub_price_year").format(Money.formatRd(annualC)), annual, Modifier.weight(1f)) { annual = true }
-                        }
-                        val saved = monthly * 12 - annualC
-                        if (saved > 0) Text(t("sub_price_save").format(Money.formatRd(saved)), fontSize = 17.sp, color = C.Ok, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                        Spacer(Modifier.height(10.dp))
-                        BubbleButton(t("sub_btn_subscribe"), enabled = payOk && !vm.subBusy, modifier = Modifier.fillMaxWidth().testTag("sub_subscribe"), icon = Icons.Rounded.CreditCard) { vm.subSubscribe(ctx, annual) }
+                        BubbleButton(t("sub_btn_subscribe"), enabled = payOk && !vm.subBusy, modifier = Modifier.fillMaxWidth().testTag("sub_subscribe"), icon = Icons.Rounded.CreditCard,
+                            sub = t("sub_price_month").format(Money.formatRd(monthly))) { vm.subSubscribe(ctx, annual = false) }
                         if (!payOk && v != null) { Text(t("sub_soon"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Warn, modifier = Modifier.padding(top = 8.dp)); Text(t("sub_soon_help"), fontSize = 17.sp, color = C.Muted) }
                         else if (payOk) Text(t("sub_pay_hint"), fontSize = 17.sp, color = C.Muted, modifier = Modifier.padding(top = 8.dp))
                         Spacer(Modifier.height(12.dp))
@@ -251,9 +244,12 @@ fun SubWizardScreen(vm: AppVm) {
     val t = vm.t; val ctx = LocalContext.current; val v = vm.subSnap.view
     var step by rememberSaveable { mutableIntStateOf(1) }
     var identity by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
-    LaunchedEffect(vm.g, step) { identity = vm.subIdentity() }
+    var dgiiRnc by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(vm.g, step) { identity = vm.subIdentity(); dgiiRnc = vm.subDgiiRnc() }
     var rncIn by rememberSaveable { mutableStateOf("") }; var nameIn by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(identity) { if (rncIn.isEmpty()) identity.first?.let { rncIn = it }; if (nameIn.isEmpty()) identity.second?.let { nameIn = it } }
+    // With a DGII setup the RNC is that one (the relay checks the subscription against the RNC of the certificate): shown, not editable.
+    LaunchedEffect(dgiiRnc) { dgiiRnc?.let { rncIn = it } }
     val monthly = v?.monthlyCents ?: 100000L; val price = t("sub_price_month").format(Money.formatRd(monthly))
     val back: () -> Unit = { vm.subMsg = null; if (step > 1) step-- else vm.back() }
     androidx.activity.compose.BackHandler(onBack = back)
@@ -280,7 +276,14 @@ fun SubWizardScreen(vm: AppVm) {
                 2 -> CardBox {
                     Text(t("sub_wz2_title"), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
                     Field(t("sub_name_ask"), nameIn, { nameIn = it }, help = t("sub_name_ask_help"), modifier = Modifier.padding(top = 8.dp).testTag("sub_wz_name"))
-                    Field(t("sub_rnc"), rncIn, { rncIn = it.filter(Char::isDigit).take(11) }, numeric = true, help = t("sub_rnc_ask_help"), modifier = Modifier.testTag("sub_wz_rnc"))
+                    if (dgiiRnc != null) Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("sub_wz_rnc_locked")) {
+                        Text(t("sub_rnc"), fontSize = 16.sp, color = C.Muted, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Lock, null, tint = C.Muted, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(8.dp))
+                            Text(dgiiRnc!!, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.Ink) }
+                        Text(t("sub_rnc_from_dgii"), fontSize = 16.sp, color = C.Muted)
+                    }
+                    else Field(t("sub_rnc"), rncIn, { rncIn = it.filter(Char::isDigit).take(11) }, numeric = true, help = t("sub_rnc_ask_help"), modifier = Modifier.testTag("sub_wz_rnc"))
                     Spacer(Modifier.height(8.dp))
                     BubbleButton(t("sub_wz_next"), enabled = rncIn.length == 9 || rncIn.length == 11, modifier = Modifier.fillMaxWidth().testTag("sub_wz_next")) {
                         if (identity.first == null || identity.first != rncIn || identity.second != nameIn.trim()) vm.subSaveManual(rncIn, nameIn)
@@ -315,17 +318,6 @@ private fun InfoRow(label: String, value: String, help: String?, second: String?
         Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.Ink)
         if (second != null) Text(second, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = C.Ink)
         if (help != null) Text(help, fontSize = 16.sp, color = C.Muted, lineHeight = 22.sp)
-    }
-}
-
-@Composable
-private fun PlanChip(title: String, price: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = if (selected) C.PrimarySoft else C.Paper, border = BorderStroke(if (selected) 3.dp else 1.dp, if (selected) C.Primary else C.Line),
-        modifier = modifier.heightIn(min = 76.dp)) {
-        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = if (selected) C.PrimaryDark else C.Ink)
-            Text(price, fontSize = 17.sp, color = C.Ink, textAlign = TextAlign.Center)
-        }
     }
 }
 

@@ -1,6 +1,6 @@
 # CajitaRD (APK Android) — Funcionalidades y plan de pruebas
 
-Versión revisada: 0.9.19 → 0.9.20. Solo Android (paquete `com.listo.pos`). Mac y Windows no entran aquí.
+Versión revisada: 0.9.19 → 0.9.20 → **0.9.21** (respuestas de Rafael aplicadas). Solo Android (paquete `com.listo.pos`). Mac y Windows no entran aquí.
 
 Cómo leer esta lista: cada funcionalidad dice **cómo debe funcionar** y trae sus **pruebas numeradas**. Entre corchetes está el nombre de la prueba automática que la verifica. Las pruebas nuevas están en `app/app/src/test/java/com/listo/pos/qa/`. Las que ya existían (por ejemplo `HoldTest`, `PrintTest`) aparecen por el nombre de su archivo. Las pruebas **I-x** son de integración: verifican que dos funcionalidades trabajen bien juntas.
 
@@ -32,18 +32,21 @@ Debe funcionar así: vendes 1.25 lb y cada línea se redondea por separado.
 1. Redondeo por línea [f03_1]
 2. Muchas líneas siguen cuadrando [f03_2]
 
-## F04. Interruptores ITBIS 18% y Propina legal 10%
-Debe funcionar así: en el cobro y en el carrito hay dos interruptores. Al tocarlos, el total cambia en el acto. El ITBIS (18%) se suma encima del precio. La propina es 10% del subtotal sin ITBIS. La app recuerda tu elección de ITBIS para la próxima venta. "Para llevar" quita la propina solo en esa venta.
+## F04. Interruptores ITBIS 18%, ITBIS 16% (canasta básica) y Propina legal 10%
+Debe funcionar así: en el carrito hay tres interruptores. **18% y 16% nunca van juntos**: al encender uno, el otro se apaga. Con los dos apagados, la venta es exenta. Con 16%, todas las líneas pagan 16% en el total, en el recibo ("ITBIS 16%") y en el e-CF (IndicadorFacturacion 2, MontoGravadoI2, ITBIS2=16, TotalITBIS2). La app recuerda tu última elección. Al tocarlos, el total cambia en el acto. El ITBIS (18%) se suma encima del precio. La propina es 10% del subtotal sin ITBIS. La app recuerda tu elección de ITBIS para la próxima venta. "Para llevar" quita la propina solo en esa venta.
 1. ITBIS encendido suma 18% encima [f04_1]
 2. ITBIS apagado deja todo exento [f04_2]
 3. La propina es 10% del subtotal sin ITBIS [f04_3]
 4. Productos viejos guardados "con ITBIS incluido" ahora se tratan como sin ITBIS [f04_4]
-5. Un producto marcado exento o con 16% se ignora: manda el interruptor (pregunta abierta, ver reporte) [f04_5]
+5. Un producto marcado exento o con 16% se ignora: manda el interruptor; para canasta básica está el interruptor 16% [f04_5]
 6. Las 4 combinaciones siempre suman bien [f04_6]
 7. Carrito vacío da 0 [f04_7]
 8. En el VM el total cambia en el acto y la elección se recuerda [v01]
 9. "Para llevar" quita la propina solo en una venta [v02]
 10. En pantalla, el texto del total cambia al tocar el interruptor [v19]
+11. 18% y 16% se excluyen; con los dos apagados la venta es exenta; la propina va encima del 16% [r01]
+12. La elección de 16% se recuerda al reiniciar la app [r02]
+13. En pantalla salen los 3 interruptores y se excluyen al tocarlos [c01]
 Además: `SaleTogglesTest`, `PropinaTest`, `InclusiveTaxTest`.
 
 ## F05. Otro monto
@@ -67,6 +70,9 @@ Debe funcionar así: pagas en efectivo, tarjeta o transferencia. El cambio se ca
 2. El reparto suma exacto [f07_2]
 3. Lo pagado debe ser igual al total, sin venta doble [f08_2]
 4. Pago dividido con cambio [f08_3]
+5. **Dividir pago** funciona empezando con cualquier método (tarjeta, transferencia, crédito o efectivo); cada parte debe dejar algo por pagar [r09]
+6. Tarjeta primero y luego efectivo: se guardan los dos pagos, y a la caja solo entra el efectivo [r10]
+7. En pantalla: Tarjeta → Monto de esta parte → "Pagar una parte con este método" → queda el resto [c04]
 
 ## F08. Guardar la venta y el tipo de comprobante
 Debe funcionar así: la venta guarda exactamente lo que se cobró (interruptores, ITBIS, propina). Si el cliente da RNC, el comprobante es Crédito Fiscal (31). Si no, es Consumo (32).
@@ -82,6 +88,7 @@ Debe funcionar así, en este orden: líneas con precio sin ITBIS, Descuento (si 
 5. Recibo de devolución en negativo que cuadra [f09_5]
 6. El recibo leído de la base de datos sigue el idioma [v16]
 7. Impresión ESC/POS, etiquetas TSPL/ZPL y ancho de papel [PrintTest]
+8. Una venta al 16% se guarda como ITBIS_REDUCED (1600) y el recibo dice "ITBIS 16%" [r03]; una venta normal dice "ITBIS 18%" [r04]
 
 ## F10. e-CF hacia la DGII
 Debe funcionar así: cada venta va directo a la DGII según el Ambiente del negocio (TESTECF, CERTECF o ECF). El QR apunta a ese mismo ambiente. Un consumo menor de RD$250,000 va como RFCE (resumen) y uno mayor como e-CF completo. Los totales del XML son iguales a los de la venta. La Nota de Crédito (34) hace referencia a la factura. Sin configuración, las ventas esperan en "pendiente de configurar".
@@ -91,6 +98,7 @@ Debe funcionar así: cada venta va directo a la DGII según el Ambiente del nego
 4. La NC34 hace referencia a la factura e incluye la propina [f10_4]
 5. Sin configuración, las ventas quedan pendientes [f10_5]
 6. Firma, cola, reintentos y retención [EcfTest, HoldTest, XsdValidationTest]
+7. Con 16%: E32, RFCE, E31 y E34 firmados pasan los XSD oficiales de la DGII y llevan indicador 2, MontoGravadoI2, ITBIS2=16 y TotalITBIS2, sin I1 [XsdValidationTest.itbis16_e32_rfce_e31_e34_are_xsd_valid]
 
 ## F11. Secuencias (NCF / e-NCF)
 Debe funcionar así: cada ambiente tiene su propia secuencia, sin huecos. La app avisa cuando la secuencia está por acabarse o vencer, y un rango vencido no se usa.
@@ -113,23 +121,26 @@ Debe funcionar así: mientras la venta no se haya enviado ni devuelto, puedes bo
 4. No se puede corregir después de enviar o devolver [f13_4, v09]
 5. Editar usa el ITBIS de esa venta y luego restaura el tuyo [v06]
 6. Si la venta se envió mientras la editabas, no se crea una venta doble [v08]
+7. Editar una venta al 16% la mantiene al 16% y luego vuelve tu 18% de siempre [r05]; editar una venta al 18% con tu elección en 16% la mantiene al 18% [r06]
 
 ## F14. Reportes y "Más vendidos"
-Debe funcionar así: "Total vendido" no incluye la propina, que se muestra aparte. "Más vendidos" funciona por día, semana, mes y año, junta el mismo producto y ordena por monto. También compara con el período anterior.
+Debe funcionar así: "Total vendido" no incluye la propina. La propina sale aparte, con el "Total con propina". Las ventas al 16% y al 18% suman bien en ITBIS. "Más vendidos" funciona por día, semana, mes y año, junta el mismo producto y ordena por monto. También compara con el período anterior.
 1. Total sin propina y propina aparte [f14_1]
 2. Más vendidos en todos los períodos [f14_2]
 3. Junta productos y ordena por monto [f14_3]
 4. Comparación con el período anterior [f14_4]
 5. La analítica mensual cuadra con el reporte [f14_5]
+6. Ventas al 16% y al 18% suman bien en reportes y cuadre [r07]
 Además: `ReportTest`, `ReportesShotTest`.
 
 ## F15. Cuadre de caja
-Debe funcionar así: abres con un fondo, vendes y cierras. La app te dice si cuadra, si falta o si sobra. Las entradas y salidas de efectivo cambian solo lo esperado en caja. Si abres dos veces, se corrige el fondo.
+Debe funcionar así: abres con un fondo, vendes y cierras. **"Ventas en el día" va sin propina**, igual que Reportes. La propina sale aparte, con el "Total cobrado con propina" y el desglose por método. Lo que debe haber en caja sí incluye la propina en efectivo. La app te dice si cuadra, si falta o si sobra. Las entradas y salidas de efectivo cambian solo lo esperado en caja. Si abres dos veces, se corrige el fondo.
 1. Abrir, vender en efectivo y cerrar exacto [f15_1]
 2. Faltante y sobrante [f15_2]
 3. Parte en efectivo de la propina en un pago dividido [f15_3]
 4. Entradas y salidas de efectivo [m4]
 5. Abrir dos veces corrige el fondo [m5]
+6. Las Ventas del Cuadre son iguales al Total vendido de Reportes. La propina es la misma en los dos. La caja cuenta la propina en efectivo, y una devolución deja todo en 0 [r08]
 Además: `CuadreTest`, `CuadreShotTest`.
 
 ## F16. Historial y Facturas
@@ -164,12 +175,17 @@ Debe funcionar así:
 - Cuando vence, sale el banner rojo **PAGAR SUSCRIPCIÓN** con cuenta regresiva de 5 a 0 días, el aviso "PERDERÁS ACCESO A LA DGII" y el botón "Pagar ahora".
 - Después de los 5 días de gracia se bloquean solo las ventas nuevas. Borrar, devolver, cuadre y reportes siguen funcionando.
 - "Mis facturas" aparece solo si hay RNC.
+- **Solo plan mensual** (no hay plan anual en la pantalla).
+- En el paso 2 del asistente, si ya hay configuración DGII, el RNC es el de la DGII, bloqueado, con la nota "Es el RNC de tu configuración DGII".
+- Con la suscripción bloqueada, Editar venta también queda bloqueado (decisión de Rafael).
 1. Cuenta regresiva de 5 a 0 y luego bloqueo [v11]
 2. Textos del banner y "Pagar ahora" [v12]
 3. Sin RNC no aparece "Mis facturas"; el asistente muestra RD$1,000.00 ITBIS incluido; el RNC habilita "Siguiente" [v13]
 4. Con RNC aparece "Mis facturas" [v14]
 5. El bloqueo frena la venta nueva, pero no borrar, devolver, cuadre ni reportes [v10]
-6. Código promocional [SubRedeemTest]; bloqueo [SubLockTest]; facturas en PDF [SubInvoicesTest]; estados [SubTest, SubScreenshotTest]
+6. Solo mensual: no hay "Anual" ni "al año" [c02]
+7. Paso 2 con configuración DGII: el RNC está bloqueado con su nota y "Siguiente" está activo [c03]; el RNC de la suscripción es el de la DGII [r11]
+8. Código promocional [SubRedeemTest]; bloqueo [SubLockTest]; facturas en PDF [SubInvoicesTest]; estados [SubTest, SubScreenshotTest]
 
 ## F22. Idioma (español / inglés)
 Debe funcionar así: el cambio se guarda y toda la app (y el recibo) cambia de idioma. Las mismas claves existen en los dos idiomas, sin textos vacíos, y el español usa tú.
@@ -220,6 +236,12 @@ Debe funcionar así: al actualizar desde cualquier versión vieja no se pierden 
 | I-15 | Ambiente × Secuencias × QR | f10_1, f11_2 |
 | I-16 | Pago dividido × Propina × Cuadre | f15_3, f08_3 |
 | I-17 | Tasa con fecha × Ventas viejas | m12 |
-| I-18 | Interruptores × Pantalla del carrito | v19 |
+| I-18 | Interruptores × Pantalla del carrito | v19, c01 |
+| I-19 | 16% × Recibo × e-CF (XSD) | r03, XsdValidationTest.itbis16_* |
+| I-20 | 16% × Editar venta | r05, r06 |
+| I-21 | 16% × Reportes × Cuadre | r07 |
+| I-22 | Propina × Cuadre × Reportes × Caja | r08 |
+| I-23 | Dividir pago × Métodos × Caja | r09, r10, c04 |
+| I-24 | Suscripción × RNC DGII | c03, r11 |
 
-Total de pruebas nuevas (QA): 90 pruebas en 7 archivos. Se suman a las pruebas que ya había.
+Total de pruebas nuevas (QA): 90 en la 0.9.20, más 16 en la 0.9.21 (QaR21Test, QaR21ComposeTest y una de XSD): 106. Se suman a las pruebas que ya había.

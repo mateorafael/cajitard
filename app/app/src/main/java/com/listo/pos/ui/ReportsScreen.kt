@@ -288,7 +288,7 @@ private fun KpiGrid(t: (String) -> String, s: ReportStats, cols: Int) {
         Kpi(t("discounts"), Money.formatRd(b.discountMinor), Icons.Rounded.LocalOffer, Color(0xFFBE185D)),
         Kpi(t("refunds"), Money.formatRd(kotlin.math.abs(b.refundsMinor)), Icons.AutoMirrored.Rounded.Undo, C.Danger),
         Kpi(t("net_sales"), Money.formatRd(b.netMinor), Icons.Rounded.Payments, C.Ok, t("rp_k_net_sub")),
-        s.tipMinor.takeIf { it != 0L }?.let { Kpi(t("tip_line"), Money.formatRd(it), Icons.Rounded.VolunteerActivism, Color(0xFFB45309), t("tip_kpi_sub")) },
+        s.tipMinor.takeIf { it != 0L }?.let { Kpi(t("tip_line"), Money.formatRd(it), Icons.Rounded.VolunteerActivism, Color(0xFFB45309), t("rep_total_with_tip").format(Money.formatRd(s.totalMinor + it))) },
         profit?.let { Kpi(t("rp_k_profit"), Money.formatRd(it), Icons.Rounded.Savings, Color(0xFF7C3AED), t("rp_k_profit_sub")) },
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

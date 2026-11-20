@@ -78,12 +78,14 @@ object CuadreFmt {
 
     fun summary(v: Cuadre.View, t: (String) -> String, lang: String = "es"): List<Pair<String, String>> = buildList {
         add(t("cq_step1") to Money.formatRd(v.drawer.opening))
-        add(t("cq_step2") to Money.formatRd(v.salesTotal))
-        listOf("CASH", "CARD", "TRANSFER", "STORE_CREDIT").forEach { m -> v.byMethod[m]?.takeIf { it != 0L }?.let { add("  " + t("pay_$m") to Money.formatRd(it)) } }
-        if (v.tip != 0L) {
+        // Same rule as Reportes: "Ventas" without propina, propina apart, then the total collected with propina (split by method).
+        add(t("cq_step2") to Money.formatRd(v.salesNoTip))
+        if (v.tip != 0L || v.salesTip != 0L) {
             add(t("cq_tip") to Money.formatRd(v.tip))
             add("  " + t("cq_tip_cash_short") to Money.formatRd(v.tipCash))
+            add(t("cq_total_with_tip") to Money.formatRd(v.salesTotal))
         }
+        listOf("CASH", "CARD", "TRANSFER", "STORE_CREDIT").forEach { m -> v.byMethod[m]?.takeIf { it != 0L }?.let { add("  " + t("pay_$m") to Money.formatRd(it)) } }
         if (v.refunds.isNotEmpty()) {
             add(t("cq_refunds_n").format(v.refunds.size) to "-" + Money.formatRd(v.refundsTotal))
             v.refunds.sortedBy { it.at }.forEach { r ->
@@ -231,8 +233,12 @@ private fun OpenStep(v: Cuadre.View, closedView: Boolean, t: (String) -> String,
 
 @Composable
 private fun SalesStep(v: Cuadre.View, t: (String) -> String, open: Boolean, onToggle: () -> Unit) {
-    BigAmount(Money.formatRd(v.salesTotal), C.PrimaryDark)
+    BigAmount(Money.formatRd(v.salesNoTip), C.PrimaryDark)   // without propina, like Reportes "Total vendido"
     Text(when (v.tickets) { 0L -> t("cq_no_sales"); 1L -> t("cq_sales_one"); else -> t("cq_sales_n").format(v.tickets) }, fontSize = 18.sp, color = C.Muted)
+    if (v.salesTip != 0L) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Text(t("cq_total_with_tip"), fontSize = 17.sp, color = C.Muted, modifier = Modifier.weight(1f))
+        Text(Money.formatRd(v.salesTotal), fontSize = 17.sp, style = PriceStyle, color = C.Ink)
+    }
     val parts = listOf("CASH", "CARD", "TRANSFER", "STORE_CREDIT").mapNotNull { k -> v.byMethod[k]?.takeIf { it != 0L }?.let { k to it } }
     if (parts.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Bg).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {

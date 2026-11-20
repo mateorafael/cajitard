@@ -13,6 +13,8 @@ data class ReceiptData(
     val footer: String?,
     /** Propina legal 10% (0 = not charged). [total] already includes it. */
     val tip: Long = 0,
+    /** ITBIS rate of the sale (1800 / 1600) when all taxed lines share one rate; shown as "ITBIS 18%" / "ITBIS 16%". */
+    val itbisBp: Int? = null,
 ) {     /** [amount] is the line before discounts and before ITBIS, so the lines add up to [subtotal]. */
     data class Line(val qty: String, val desc: String, val amount: Long) }
 
@@ -50,7 +52,7 @@ object ReceiptRenderer {
         o += Block.Rule
         if (d.discount != 0L) o += Block.Pair2(if (es) "Descuento" else "Discount", "-" + Money.format(d.discount))
         o += Block.Pair2(if (es) "Subtotal sin ITBIS" else "Subtotal before ITBIS", Money.format(d.subtotal - d.discount))
-        o += Block.Pair2("ITBIS", Money.format(d.itbis))
+        o += Block.Pair2(if (d.itbisBp != null && d.itbisBp > 0) "ITBIS ${d.itbisBp / 100}%" else "ITBIS", Money.format(d.itbis))
         if (d.tip != 0L) o += Block.Pair2(if (es) "Propina legal 10%" else "Service charge 10%", Money.format(d.tip))
         o += Block.Pair2("TOTAL", "RD$" + Money.format(d.total), bold = true)
         for ((m, a) in d.payments) o += Block.Pair2(m, Money.format(a))

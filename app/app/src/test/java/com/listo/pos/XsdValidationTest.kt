@@ -64,6 +64,38 @@ class XsdValidationTest {
         return sales.checkout(CheckoutRequest(key, t, listOf(PaymentIn("CASH", t.totalMinor)), rnc, name, null))
     }
 
+    /** "16% ITBIS (canasta básica)" switch: every line at 16% (indicador 2). Both e-CF types + RFCE + nota de crédito must pass the official XSDs. */
+    private fun sell16(key: String, rnc: String? = null, name: String? = null, qty: Long = 2000): String {
+        val ls = CartMath.withToggles(listOf(
+            CartLine("a", null, "Leche", qtyMilli = qty, unitPriceMinor = 7500, taxClass = TaxClass.ITBIS_STANDARD, taxBp = 1800),
+            CartLine("b", null, "Yogur", qtyMilli = 1000, unitPriceMinor = 6000, taxClass = TaxClass.ITBIS_EXEMPT, taxBp = 0, discount = Discount.Amount(500))),
+            itbisOn = false, itbisBp = 1800, itbis16On = true, itbis16Bp = 1600)
+        val t = CartMath.totals(ls, null, CartMath.TIP_BP)
+        return sales.checkout(CheckoutRequest(key, t, listOf(PaymentIn("CASH", t.totalMinor)), rnc, name, null))
+    }
+    private fun assert16(xml: String) {
+        assertTrue(xml, xml.contains("<IndicadorFacturacion>2</IndicadorFacturacion>"))
+        assertFalse(xml, xml.contains("<IndicadorFacturacion>1</IndicadorFacturacion>") || xml.contains("<IndicadorFacturacion>4</IndicadorFacturacion>"))
+        assertTrue(xml, xml.contains("<MontoGravadoI2>") && xml.contains("<ITBIS2>16</ITBIS2>") && xml.contains("<TotalITBIS2>"))
+        assertFalse(xml, xml.contains("<MontoGravadoI1>") || xml.contains("<TotalITBIS1>"))
+    }
+
+    @Test fun itbis16_e32_rfce_e31_e34_are_xsd_valid() {
+        setup(); sell16("k16a")                                     // consumo < 250k → E32 + RFCE
+        val s31 = sell16("k16b", "131000002", "ACME Dominicana SRL"); sales.refund(s31, "CASH", "devolución")
+        assertEquals(3, proc.prepareAll())
+        val rows = db.query("SELECT * FROM e_cf_queue ORDER BY created_at")
+        rows.forEach { assertEquals(it.str("last_error"), "SIGNED", it.str("state")) }
+        val byType = rows.associateBy { it.int("ecf_type") }
+        assertValid("e32.xsd", byType[32]!!.str("xml_signed")!!, "E32-16.xml"); assert16(byType[32]!!.str("xml_signed")!!)
+        assertValid("rfce32.xsd", byType[32]!!.str("rfce_signed")!!, "RFCE32-16.xml"); assertTrue(byType[32]!!.str("rfce_signed")!!.contains("<MontoGravadoI2>"))
+        assertValid("e31.xsd", byType[31]!!.str("xml_signed")!!, "E31-16.xml"); assert16(byType[31]!!.str("xml_signed")!!)
+        assertValid("e34.xsd", byType[34]!!.str("xml_signed")!!, "E34-16.xml"); assert16(byType[34]!!.str("xml_signed")!!)
+        // amounts: (2×75 + 60−5) = 205.00 base, 16% = 32.80, total goods 237.80
+        val x = byType[31]!!.str("xml_signed")!!
+        assertTrue(x, x.contains("<MontoGravadoI2>205.00</MontoGravadoI2>") && x.contains("<TotalITBIS2>32.80</TotalITBIS2>"))
+    }
+
     @Test fun e32_and_rfce_signed_are_xsd_valid() {
         setup(); sell("k1"); assertEquals(1, proc.prepareAll())
         val q = db.one("SELECT * FROM e_cf_queue")!!

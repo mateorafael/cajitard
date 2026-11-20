@@ -89,12 +89,16 @@ object CartMath {
 
     /**
      * Sale-level toggles (replace the per-product tax): every price is taken as WITHOUT ITBIS and,
-     * when [itbisOn], 18% ([itbisBp]) is added on top; otherwise every line goes exento (indicador 4).
+     * when [itbisOn], 18% ([itbisBp]) is added on top; when [itbis16On] (canasta básica), 16% ([itbis16Bp], indicador 2);
+     * with both off every line goes exento (indicador 4). The two rates are mutually exclusive (18% wins if both are passed).
      * Typed prices that were entered "with ITBIS" (old catalog setting) are no longer special.
      */
-    fun withToggles(lines: List<CartLine>, itbisOn: Boolean, itbisBp: Int): List<CartLine> = lines.map {
-        if (itbisOn) it.copy(taxClass = TaxClass.ITBIS_STANDARD, taxBp = itbisBp, priceIncludesTax = false)
-        else it.copy(taxClass = TaxClass.ITBIS_EXEMPT, taxBp = 0, priceIncludesTax = false)
+    fun withToggles(lines: List<CartLine>, itbisOn: Boolean, itbisBp: Int, itbis16On: Boolean = false, itbis16Bp: Int = 1600): List<CartLine> = lines.map {
+        when {
+            itbisOn -> it.copy(taxClass = TaxClass.ITBIS_STANDARD, taxBp = itbisBp, priceIncludesTax = false)
+            itbis16On -> it.copy(taxClass = TaxClass.ITBIS_REDUCED, taxBp = itbis16Bp, priceIncludesTax = false)
+            else -> it.copy(taxClass = TaxClass.ITBIS_EXEMPT, taxBp = 0, priceIncludesTax = false)
+        }
     }
 
     fun totals(lines: List<CartLine>, global: Discount? = null, tipBp: Int = 0): CartTotals {

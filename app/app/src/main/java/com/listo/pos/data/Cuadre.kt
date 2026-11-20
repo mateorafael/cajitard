@@ -25,11 +25,15 @@ object Cuadre {
         val drawer: Drawer, val closed: Closed?,
         /** Propina legal of the day (after returns) and the part paid in cash, which is already inside [Drawer.cashSales]. */
         val tip: Long = 0, val tipCash: Long = 0,
+        /** Propina inside today's SALES ([salesTotal] is what was collected, propina included). */
+        val salesTip: Long = 0,
     ) {
+        /** "Ventas en el día" without propina — same rule as Reportes "Total vendido": propina belongs to the staff and is shown apart. */
+        val salesNoTip get() = salesTotal - salesTip
         val isClosed get() = closed != null
         val refundsTotal get() = refunds.sumOf { it.amount }
-        /** Sold minus returned. */
-        val netTotal get() = salesTotal - refundsTotal
+        /** Sold minus returned, without propina (returned propina is out too) — equals Reportes "Total vendido" for today. */
+        val netTotal get() = salesTotal - refundsTotal - tip
         /** 1 = invite to open, 3 = ready to count and close, 0 = day done. Opening is optional: step 3 always works. */
         val activeStep get() = when { closed != null -> 0; !openedByUser -> 1; else -> 3 }
     }

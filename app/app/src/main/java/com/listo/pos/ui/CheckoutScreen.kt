@@ -40,6 +40,7 @@ fun CheckoutScreen(vm: AppVm) {
     var disc by remember { mutableStateOf("") }; var discPct by remember { mutableStateOf(true) }
     var rnc by remember { mutableStateOf(vm.replacing?.rnc ?: "") }; var buyer by remember { mutableStateOf(vm.replacing?.buyer ?: "") }
     var ref by remember { mutableStateOf("") }
+    var splitAmt by remember { mutableStateOf("") }   // "Dividir pago": how much is paid with the selected method (any method)
     var busy by remember { mutableStateOf(false) }
     val paid = payments.sumOf { it.amountMinor }
     val remaining = tot.totalMinor - paid
@@ -93,9 +94,12 @@ fun CheckoutScreen(vm: AppVm) {
                     Field("RNC / Cédula", rnc, { rnc = it.filter(Char::isDigit).take(11) }, numeric = true, help = t("rnc_help"), error = if (rncOk) null else t("rnc_invalid"))
                     if (rnc.isNotEmpty()) Field(t("legal_name"), buyer, { buyer = it })
                     Spacer(Modifier.height(8.dp))
+                    Field(t("split_amount"), splitAmt, { splitAmt = it.filter { c -> c.isDigit() || c == '.' }.take(10) }, numeric = true)
                     OutlineBubble(t("split_pay"), Modifier.fillMaxWidth(), icon = Icons.Rounded.CallSplit) {
-                        val amt = (if (method == "CASH") minOf(cashGiven ?: 0, remaining) else Money.parseMinor(typing) ?: 0)
-                        if (amt in 1 until remaining) { payments += if (method == "CASH") PaymentIn("CASH", amt, tenderedMinor = amt) else PaymentIn(method, amt, reference = ref.ifBlank { null }); typing = ""; given = null }
+                        // Works from any method: card / transfer / crédito first, or cash first (the cash given is used if no amount is typed).
+                        val amt = splitPart(method, Money.parseMinor(splitAmt), cashGiven, remaining)
+                        if (amt != null) { payments += if (method == "CASH") PaymentIn("CASH", amt, tenderedMinor = amt) else PaymentIn(method, amt, reference = ref.ifBlank { null })
+                            splitAmt = ""; typing = ""; given = null; ref = "" }
                     }
                     Para(t("split_help"), C.Muted)
                 } }
@@ -137,6 +141,12 @@ fun CheckoutScreen(vm: AppVm) {
     }
     LaunchedEffect(vm.toast) { if (vm.toast != null) busy = false }
     LaunchedEffect(tot.totalMinor) { if (payments.sumOf { it.amountMinor } > tot.totalMinor) payments.clear() }
+}
+
+/** Amount of one part of a split payment, or null if it isn't a valid part (must be > 0 and leave something to pay with another method). */
+fun splitPart(method: String, typed: Long?, cashGiven: Long?, remaining: Long): Long? {
+    val amt = typed ?: if (method == "CASH") minOf(cashGiven ?: 0, remaining) else 0
+    return amt.takeIf { it in 1 until remaining }
 }
 
 @Composable

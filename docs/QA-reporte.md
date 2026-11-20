@@ -1,5 +1,39 @@
 # Reporte QA — CajitaRD APK (Android)
 
+## 0.9.21 (versionCode 33) — respuestas de Rafael aplicadas
+
+Fecha: 20 nov 2026. La suite completa tiene **320 pruebas, 0 fallas**: 16 pruebas nuevas en `qa/QaR21Test.kt` y `qa/QaR21ComposeTest.kt`, más una de XSD.
+
+Qué cambió:
+1. **Nuevo interruptor "16% ITBIS (canasta básica)"** en el carrito.
+   - 18% y 16% se excluyen: al encender uno, el otro se apaga. Con los dos apagados, la venta va exenta. La app recuerda tu última elección.
+   - Con 16%, todas las líneas pagan 16%. El recibo dice "ITBIS 16%" (y las de 18% dicen "ITBIS 18%").
+   - El e-CF lleva IndicadorFacturacion 2, MontoGravadoI2, ITBIS2=16 y TotalITBIS2. E31, E32, RFCE y E34 firmados pasan los XSD oficiales de la DGII.
+   - Editar venta mantiene la tasa de la venta original. Reportes y cuadre suman bien las dos tasas.
+2. **Suscripción: solo mensual.** Quité el plan anual de la pantalla. No toqué el relay.
+3. Editar venta sigue bloqueado si la suscripción está bloqueada. Sin cambios.
+4. **Dividir pago funciona empezando con cualquier método.** En "Más opciones" hay un campo nuevo, "Monto de esta parte": escoges tarjeta, transferencia, crédito o efectivo, escribes cuánto y tocas "Pagar una parte con este método". El resto lo cobras con otro método. Antes no hacía nada si empezabas con tarjeta o transferencia.
+5. **Propina igual en Cuadre y Reportes.**
+   - "Ventas en el día" va ahora sin propina, igual que "Total vendido" en Reportes.
+   - La propina sale aparte, junto con el "Total cobrado con propina" y el desglose por método. En Reportes, la tarjeta de propina dice "Total con propina".
+   - Lo que debe haber en caja no cambia: incluye la propina en efectivo.
+6. **Paso 2 de Suscribirse:** si ya tienes configuración DGII, el RNC sale de ahí, bloqueado (con candado), con la nota "Es el RNC de tu configuración DGII". No se puede escribir otro.
+7. **Guía PDF con fotos nuevas.** Todas las pantallas de la app en la guía son de ahora: dicen "Opciones" y muestran los 3 interruptores. También explica el 16% y Dividir pago. La regeneré (46 páginas) y la incluí en la app.
+8. Cuenta regresiva: sin cambios.
+9. Demo: sin cambios. **Aviso:** en la APK pública, la pantalla de inicio sin productos muestra el botón **"Cargar ejemplos"**. El paso 1 del asistente DGII muestra **"Modo demostración"** (Encender/Apagar). No los quité.
+
+Capturas:
+- Carrito con los 3 interruptores: `screens/qa/cobro-3-interruptores.png` (18% encendido) y `screens/qa/cobro-3-interruptores-16.png` (16% encendido).
+- Suscripción solo mensual: `screens/qa/suscripcion-solo-mensual.png`.
+- Paso 2 con el RNC de la DGII bloqueado: `screens/qa/suscripcion-paso2-rnc-dgii.png`.
+
+Publicación: **0.9.21 (v33) en vivo**. `latest.json` apunta a `CajitaRD-0.9.21.apk`, el sha256 del APK descargado coincide (`ead02290…a3c11`) y la firma es la misma.
+
+Arreglo en las pruebas: `QaComposeTest.v12` fallaba a veces, porque el arranque del VM pisaba la suscripción de prueba. Ahora espera a que el VM termine de arrancar.
+
+---
+
+## 0.9.20 (versionCode 32)
 Fecha: 20 nov 2026. Versión publicada: **0.9.20 (versionCode 32)**. Paquete `com.listo.pos` sin cambios.
 
 ## En números
@@ -40,7 +74,7 @@ Fecha: 20 nov 2026. Versión publicada: **0.9.20 (versionCode 32)**. Paquete `co
 - El botón de suscripción ahora dice **"Suscribirse"**.
 - La **guía PDF** decía "Menú" y que los precios incluyen ITBIS. Ahora dice "Opciones" y "precios sin ITBIS + interruptores". La regeneré y la incluí en la app.
 
-## Preguntas para ti (no las cambié para no adivinar)
+## Preguntas que te hice (respondidas: ver 0.9.21 arriba)
 1. Un producto marcado **exento** (canasta básica) o con **16%** igual recibe el 18% si el interruptor está encendido. ¿Así lo quieres, o deben respetar su tasa?
 2. Con RNC, la pantalla Suscripción todavía muestra la opción de **plan anual**. Tú dijiste solo mensual. ¿La quito?
 3. Con la suscripción bloqueada, tampoco se puede **Editar venta** (porque crea una venta nueva). Borrar y devolver sí funcionan. ¿Está bien así?
