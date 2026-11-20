@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Sales -> SalesScreen(vm)
                             Screen.Subscription -> SubscriptionScreen(vm)
                             Screen.SubInvoices -> SubInvoicesScreen(vm)
+                            Screen.SubWizard -> SubWizardScreen(vm)
                         } }
                     }
                     val ctx = LocalContext.current

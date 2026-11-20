@@ -31,7 +31,7 @@ K = {
 "discount_pre_itbis":("El descuento se aplica antes del ITBIS.","Discount is applied before ITBIS."),"discounts":("Descuentos","Discounts"),
 "display_name":("Nombre en el recibo","Name on receipt"),"display_name_help":("Si lo deja vacío se usa el nombre comercial.","If empty, the trade name is used."),
 "done":("Listo","Done"),"drawer_closed":("La caja está cerrada.","The drawer is closed."),"ecf_queue":("Envíos a la DGII","DGII submissions"),"edit":("Editar","Edit"),
-"edit_item":("Editar producto","Edit product"),"effective_from":("Vigente desde","Effective from"),"empty_catalog":("Aún no hay productos. Toque Menú → Productos.","No products yet. Tap Menu → Products."),
+"edit_item":("Editar producto","Edit product"),"effective_from":("Vigente desde","Effective from"),"empty_catalog":("Aún no hay productos. Toque Opciones → Productos.","No products yet. Tap Options → Products."),
 "endpoints":("Direcciones de conexión","Connection addresses"),
 "endpoints_help":("Solo la dirección de Recepción viene llena porque fue verificada en la documentación pública de la DGII. Llene las demás con la información oficial que le entregue la DGII. (NO VERIFICADO)","Only the Reception address is prefilled because it was verified in DGII's public documentation. Fill the others with official information from DGII. (UNVERIFIED)"),
 "env_label":("Ambiente","Environment"),"env_TESTECF":("Pruebas","Testing"),"env_CERTECF":("Certificación","Certification"),"env_ECF":("Producción","Production"),
@@ -48,7 +48,7 @@ K = {
 "itbis_status_help":("Si no cobra ITBIS, marque sus productos como Exento.","If you don't charge ITBIS, mark your products as Exempt."),"itbis_yes":("Sí, cobro ITBIS","Yes, I charge ITBIS"),
 "item":("Producto","Product"),"items":("Productos","Products"),"kind":("Tipo","Type"),"kind_PRODUCT":("Producto","Product"),"kind_SERVICE":("Servicio","Service"),"kind_BULK":("A granel","Bulk"),
 "language":("Idioma","Language"),"legal_name":("Razón social","Legal name"),"legal_name_help":("Tal como aparece en el RNC.","Exactly as registered with the RNC."),"logo":("Logo","Logo"),
-"max":("Máximo","Max"),"menu":("Menú","Menu"),"min":("Mínimo","Min"),"name":("Nombre","Name"),"name_en":("Nombre en inglés (opcional)","English name (optional)"),
+"max":("Máximo","Max"),"menu":("Opciones","Options"),"min":("Mínimo","Min"),"name":("Nombre","Name"),"name_en":("Nombre en inglés (opcional)","English name (optional)"),
 "net_sales":("Ventas netas","Net sales"),"new_category":("Nueva categoría","New category"),"new_group":("Nuevo grupo de opciones","New option group"),"new_item":("Nuevo producto","New product"),
 "new_sale":("NUEVA VENTA","NEW SALE"),"next":("próximo","next"),"no_paired":("No hay impresoras emparejadas. Emparéjela primero en Ajustes de Android → Bluetooth.","No paired printers. Pair it first in Android Settings → Bluetooth."),
 "note":("Nota","Note"),"ok":("OK","OK"),"open_amount":("Cargo libre","Open amount"),"open_amount_help":("Escriba el monto y una descripción.","Enter the amount and a description."),
@@ -111,13 +111,13 @@ states={"PENDING_SETUP":("Esperando configuración","Waiting for setup"),"BUILT"
 "REJECTED":("Rechazado","Rejected"),"FAILED_RETRYABLE":("Se reintentará","Will retry"),"DEAD":("Requiere atención","Needs attention"),"SIMULATED":("Simulado","Simulated"),"":("Pendiente","Pending")}
 for s,v in states.items(): K["q_"+s]=v; K["st_"+s]=v
 faq=[("¿Tengo que configurar la DGII para vender?","Do I need DGII set up to sell?","No. Puede vender desde el primer día. Las ventas se guardan y los comprobantes electrónicos se emiten y envían cuando termine la configuración.","No. You can sell from day one. Sales are saved and e-invoices are issued and sent once setup is done."),
-("¿Quién configura la facturación electrónica?","Who sets up e-invoicing?","Usted, el dueño del negocio, desde Menú → Configurar DGII. Nadie más necesita acceso a su certificado.","You, the business owner, from Menu → Set up DGII. Nobody else needs your certificate."),
+("¿Quién configura la facturación electrónica?","Who sets up e-invoicing?","Usted, el dueño del negocio, desde Opciones → Configurar DGII. Nadie más necesita acceso a su certificado.","You, the business owner, from Options → Set up DGII. Nobody else needs your certificate."),
 ("¿Qué pasa si se va el internet?","What if the internet goes down?","La caja sigue funcionando. Los envíos se reintentan solos cuando vuelva la conexión.","The POS keeps working. Submissions retry automatically when the connection returns."),
 ("¿Qué es un e-NCF?","What is an e-NCF?","Es el número del comprobante fiscal electrónico. La DGII le autoriza rangos por tipo: 31 Crédito fiscal, 32 Consumo, 34 Nota de crédito.","It is the electronic tax invoice number. DGII authorizes ranges per type: 31 Tax credit, 32 Consumer, 34 Credit note."),
 ("¿Cuándo sale Crédito fiscal (31)?","When is a Tax credit (31) issued?","Cuando escribe el RNC del cliente al cobrar. Si no, sale Consumo (32).","When you enter the customer's RNC at checkout. Otherwise Consumer (32)."),
 ("¿Dónde está mi certificado?","Where is my certificate?","Dentro del almacén seguro de Android en este equipo. No se puede copiar ni exportar. Si cambia de equipo, impórtelo de nuevo.","Inside Android's secure Keystore on this device. It cannot be copied or exported. If you change devices, import it again."),
 ("¿Qué significa NO VERIFICADO?","What does UNVERIFIED mean?","Algunos detalles técnicos de la DGII no pudieron confirmarse en documentos públicos. Confírmelos con la DGII o su proveedor antes de usar Producción.","Some DGII technical details could not be confirmed in public documents. Confirm them with DGII or your provider before using Production."),
-("¿Cómo conecto la impresora?","How do I connect the printer?","Empareje la impresora en Ajustes de Android → Bluetooth y luego elíjala en Menú → Impresora.","Pair it in Android Settings → Bluetooth, then choose it in Menu → Printer."),
+("¿Cómo conecto la impresora?","How do I connect the printer?","Empareje la impresora en Ajustes de Android → Bluetooth y luego elíjala en Opciones → Impresora.","Pair it in Android Settings → Bluetooth, then choose it in Options → Printer."),
 ("¿Cómo pruebo sin enviar nada real?","How can I practice without sending anything real?","Use el Modo demostración en la guía de DGII o el ambiente Pruebas.","Use Demo mode in the DGII guide or the Testing environment.")]
 for i,(qe,qn,ae,an) in enumerate(faq,1): K[f"faq_q{i}"]=(qe,qn); K[f"faq_a{i}"]=(ae,an)
 # --- v0.3 plain-language pass (main screens avoid technical words) ---
@@ -128,7 +128,7 @@ K.update({
 "add_first":("Agrega tu primer producto","Add your first product"),"load_demo":("Cargar ejemplos","Load examples"),
 "open_amount":("Otro monto","Other amount"),"catalog":("Productos","Products"),"cash":("Caja","Cash drawer"),"sales_history":("Ventas","Sales"),
 "analytics":("Reportes","Reports"),"printer":("Impresora","Printer"),"dgii_wizard":("DGII","DGII"),"settings":("Ajustes","Settings"),"m_sell":("Vender","Sell"),
-"menu":("Menú","Menu"),"sell_sub":("Toca para vender","Tap to sell"),"all":("Todo","All"),"total":("Total","Total"),"clear":("Vaciar","Clear"),
+"menu":("Opciones","Options"),"sell_sub":("Toca para vender","Tap to sell"),"all":("Todo","All"),"total":("Total","Total"),"clear":("Vaciar","Clear"),
 "back":("Atrás","Back"),"save":("Guardar","Save"),"checkout":("Cobrar","Charge"),"finish_sale":("Cobrar","Charge"),
 "to_charge":("Total a cobrar","Amount to charge"),"remaining":("Falta por cobrar","Still to charge"),"items_lc":("productos","items"),
 "how_pay":("¿Cómo paga?","How are they paying?"),"how_much_given":("¿Cuánto le dieron?","How much did they give you?"),"exact":("Exacto","Exact"),

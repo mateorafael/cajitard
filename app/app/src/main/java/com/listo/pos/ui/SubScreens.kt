@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -177,12 +178,9 @@ fun SubscriptionScreen(vm: AppVm) {
             // ---- who
             val rnc = identity.first ?: v?.rnc
             if (rnc == null) {
-                CardBox {
-                    Text(t("sub_rnc_ask"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Field(t("sub_rnc"), rncIn, { rncIn = it.filter(Char::isDigit).take(11) }, numeric = true, help = t("sub_rnc_ask_help"), modifier = Modifier.padding(top = 8.dp))
-                    Field(t("sub_name_ask"), nameIn, { nameIn = it }, help = t("sub_name_ask_help"))
-                    BubbleButton(t("save"), enabled = rncIn.length == 9 || rncIn.length == 11, modifier = Modifier.fillMaxWidth()) { vm.subSaveManual(rncIn, nameIn) }
-                }
+                // No RNC yet: one big button opens the step-by-step setup (price → negocio y RNC → pagar con HandyPay)
+                BubbleButton(t("sub_start"), modifier = Modifier.fillMaxWidth().testTag("sub_start"), minH = 96, icon = Icons.Rounded.CreditCard,
+                    sub = t("sub_price_month").format(Money.formatRd(monthly))) { vm.subMsg = null; vm.go(Screen.SubWizard) }
             } else CardBox {
                 InfoRow(t("sub_business"), identity.second ?: v?.name ?: "—", null)
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(vertical = 8.dp))
@@ -222,6 +220,10 @@ fun SubscriptionScreen(vm: AppVm) {
                     }
                     if (codeOpen) {
                         Field(t("sub_code_label"), code, { code = it.uppercase().take(40) }, modifier = Modifier.testTag("sub_code"))
+                        if (rnc == null && code.isNotBlank()) {   // no RNC saved: ask for it here so a code works without going through payment
+                            Field(t("sub_rnc"), rncIn, { rncIn = it.filter(Char::isDigit).take(11) }, numeric = true, help = t("sub_rnc_ask_help"), modifier = Modifier.testTag("sub_code_rnc"))
+                            Field(t("sub_name_ask"), nameIn, { nameIn = it }, help = t("sub_name_ask_help"), modifier = Modifier.testTag("sub_code_name"))
+                        }
                         Spacer(Modifier.height(8.dp))
                         BubbleButton(t("sub_code_use"), enabled = code.trim().length >= 4 && !vm.subBusy, modifier = Modifier.fillMaxWidth().testTag("sub_code_use")) { if (rnc == null) vm.subRedeem(code, rncIn, nameIn) else vm.subRedeem(code) }
                     }
@@ -238,6 +240,69 @@ fun SubscriptionScreen(vm: AppVm) {
             }
             Text(t("sub_keep_safe"), fontSize = 17.sp, color = C.Muted, lineHeight = 24.sp)
             Spacer(Modifier.height(16.dp))
+          }
+        }
+    }
+}
+
+/** "Suscribirse": 1) lo que vas a pagar, 2) tu negocio y RNC (saved like the old Guardar), 3) pagar con HandyPay (monthly, automatic). */
+@Composable
+fun SubWizardScreen(vm: AppVm) {
+    val t = vm.t; val ctx = LocalContext.current; val v = vm.subSnap.view
+    var step by rememberSaveable { mutableIntStateOf(1) }
+    var identity by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
+    LaunchedEffect(vm.g, step) { identity = vm.subIdentity() }
+    var rncIn by rememberSaveable { mutableStateOf("") }; var nameIn by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(identity) { if (rncIn.isEmpty()) identity.first?.let { rncIn = it }; if (nameIn.isEmpty()) identity.second?.let { nameIn = it } }
+    val monthly = v?.monthlyCents ?: 100000L; val price = t("sub_price_month").format(Money.formatRd(monthly))
+    val back: () -> Unit = { vm.subMsg = null; if (step > 1) step-- else vm.back() }
+    androidx.activity.compose.BackHandler(onBack = back)
+    Column(Modifier.fillMaxSize().background(C.Bg).testTag("sub_wizard")) {
+        BackBar(t("sub_title"), t("back"), back) { if (vm.subBusy) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 4.dp) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+          Column(Modifier.widthIn(max = 720.dp).align(Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // step indicator
+            Text(t("sub_wz_step").format(step, 3), fontSize = 17.sp, color = C.Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("sub_wz_step"))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                (1..3).forEach { i -> Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (i <= step) C.Primary else C.Line)) } }
+            when (step) {
+                1 -> CardBox {
+                    Text(t("sub_wz1_title"), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
+                    Spacer(Modifier.height(10.dp))
+                    Text(price, fontSize = 28.sp, fontWeight = FontWeight.Black, color = C.PrimaryDark, modifier = Modifier.testTag("sub_wz_price"))
+                    Spacer(Modifier.height(10.dp))
+                    listOf("sub_wz1_b1", "sub_wz1_b2", "sub_wz1_b3").forEach { k -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                        Icon(Icons.Rounded.CheckCircle, null, tint = C.Ok, modifier = Modifier.size(26.dp)); Spacer(Modifier.width(10.dp))
+                        Text(t(k), fontSize = 19.sp, color = C.Ink, lineHeight = 26.sp) } }
+                    Spacer(Modifier.height(14.dp))
+                    BubbleButton(t("sub_wz_next"), modifier = Modifier.fillMaxWidth().testTag("sub_wz_next")) { step = 2 }
+                }
+                2 -> CardBox {
+                    Text(t("sub_wz2_title"), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
+                    Field(t("sub_name_ask"), nameIn, { nameIn = it }, help = t("sub_name_ask_help"), modifier = Modifier.padding(top = 8.dp).testTag("sub_wz_name"))
+                    Field(t("sub_rnc"), rncIn, { rncIn = it.filter(Char::isDigit).take(11) }, numeric = true, help = t("sub_rnc_ask_help"), modifier = Modifier.testTag("sub_wz_rnc"))
+                    Spacer(Modifier.height(8.dp))
+                    BubbleButton(t("sub_wz_next"), enabled = rncIn.length == 9 || rncIn.length == 11, modifier = Modifier.fillMaxWidth().testTag("sub_wz_next")) {
+                        if (identity.first == null || identity.first != rncIn || identity.second != nameIn.trim()) vm.subSaveManual(rncIn, nameIn)
+                        step = 3 }
+                }
+                else -> CardBox {
+                    Text(t("sub_wz3_title"), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
+                    Spacer(Modifier.height(8.dp))
+                    InfoRow(t("sub_business"), nameIn.trim().ifEmpty { "—" }, null)
+                    HorizontalDivider(color = C.Line, modifier = Modifier.padding(vertical = 8.dp))
+                    InfoRow(t("sub_rnc"), rncIn, null)
+                    HorizontalDivider(color = C.Line, modifier = Modifier.padding(vertical = 8.dp))
+                    InfoRow(t("sub_price"), price, t("sub_wz3_auto"))
+                    Spacer(Modifier.height(14.dp))
+                    BubbleButton(t("sub_wz_pay"), enabled = !vm.subBusy && v?.paymentsAvailable != false, minH = 88, icon = Icons.Rounded.CreditCard, modifier = Modifier.fillMaxWidth().testTag("sub_wz_pay")) {
+                        vm.subSubscribe(ctx, annual = false) { vm.back() } }
+                    if (v != null && !v.paymentsAvailable) { Text(t("sub_soon"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Warn, modifier = Modifier.padding(top = 8.dp)); Text(t("sub_soon_help"), fontSize = 17.sp, color = C.Muted) }
+                    else Text(t("sub_pay_hint"), fontSize = 17.sp, color = C.Muted, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+            vm.subMsg?.let { k -> Surface(shape = RoundedCornerShape(18.dp), color = C.AccentSoft, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text(t(k), fontSize = 18.sp, color = C.Ink, lineHeight = 25.sp, modifier = Modifier.padding(14.dp)) } }
           }
         }
     }

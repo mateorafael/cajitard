@@ -26,7 +26,7 @@ sealed interface Screen {
     object Cash : Screen; object Stock : Screen; object Analytics : Screen; object Queue : Screen; object Sales : Screen
     object Facturas : Screen; data class FacturaDetail(val saleId: String) : Screen
     object Recibidas : Screen; data class RecibidaDetail(val id: String) : Screen
-    object Subscription : Screen; object SubInvoices : Screen
+    object Subscription : Screen; object SubInvoices : Screen; object SubWizard : Screen
 }
 
 @Immutable data class CatalogState(val categories: List<Category> = emptyList(), val items: List<Item> = emptyList(), val groupsByItem: Map<String, List<OptionGroup>> = emptyMap())
@@ -192,8 +192,9 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             subShareFile(ctx, f) } }
     fun subSaveManual(rnc: String, name: String) { val r = rnc.filter { it.isDigit() }; viewModelScope.launch { val gr = g ?: return@launch
         withContext(dbx) { SubStore(gr.settings).saveManual(r, name.trim()) }; subMsg = null; checkSub(force = true) } }
-    fun subSubscribe(ctx: android.content.Context, annual: Boolean) = subRun { gr, rnc, name ->
-        val url = subClient(gr).checkoutUrl(rnc, name, annual); subPayPending = true; openUrl(ctx, url) }
+    /** [then] runs once the HandyPay page was opened (the wizard uses it to go back to Suscripción, which refreshes on return). */
+    fun subSubscribe(ctx: android.content.Context, annual: Boolean, then: (() -> Unit)? = null) = subRun { gr, rnc, name ->
+        val url = subClient(gr).checkoutUrl(rnc, name, annual); subPayPending = true; openUrl(ctx, url); if (subMsg == null) then?.invoke() }
     fun subManage(ctx: android.content.Context) = subRun { gr, rnc, name -> val url = subClient(gr).portalUrl(rnc, name); subPayPending = true; openUrl(ctx, url) }
     /** With no RNC saved yet, [rncIn]/[nameIn] (typed on the Suscripción screen) are used, checked, and saved only when the code works. */
     fun subRedeem(code: String, rncIn: String? = null, nameIn: String? = null) = viewModelScope.launch {

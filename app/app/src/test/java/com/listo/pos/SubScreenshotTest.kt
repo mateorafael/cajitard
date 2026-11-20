@@ -8,7 +8,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.*
+import org.junit.Assert.*
 import org.robolectric.RuntimeEnvironment
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -63,7 +64,39 @@ class SubScreenshotTest {
     @Test fun s9_offline_block() { val vm = vm(); vm.clock = { NOW + 9 * D }; val st = SubStore(vm.g!!.settings); st.saveOk(v("active", NOW + 60 * D, NOW + 65 * D), NOW); st.touch(NOW + 9 * D); vm.subSnap = st.load(); rule.setContent { ListoTheme { SubBlockScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-9-bloqueo-sin-internet.png") }
     /** First screen when no RNC is saved yet: RNC + name card, and the promo code right there (open, with a typed RNC and code). */
     @Test fun s0_no_rnc_with_code_card() { RuntimeEnvironment.setQualifiers("+w1024dp-h1100dp"); val vm = vm(); vm.clock = { NOW }; vm.subClientFactory = null; rule.setContent { ListoTheme { SubscriptionScreen(vm) } }; settle()
-        rule.onNodeWithTag("sub_code").assertExists(); rule.onNodeWithText("Escribe tu RNC para empezar.", useUnmergedTree = true).assertExists(); rule.onRoot().captureRoboImage("$out/sub-0-sin-rnc-codigo.png") }
+        rule.onNodeWithTag("sub_code").assertExists(); rule.onNodeWithTag("sub_start").assertExists(); rule.onNodeWithText("Escribe tu RNC para empezar.", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Escribe el RNC de tu negocio", useUnmergedTree = true).assertDoesNotExist(); rule.onNodeWithTag("sub_code_rnc").assertDoesNotExist()
+        rule.onRoot().captureRoboImage("$out/sub-0-sin-rnc-codigo.png")
+        // typing a code with no RNC saved asks for RNC + name right inside the code card
+        rule.onNodeWithTag("sub_code").performTextInput("RAFITE"); settle(); rule.onNodeWithTag("sub_code_rnc").assertExists(); rule.onNodeWithTag("sub_code_name").assertExists()
+        rule.onRoot().captureRoboImage("$out/sub-0b-codigo-pide-rnc.png") }
+
+    /** "Suscribirse" → Paso 1 (precio) → Paso 2 (negocio + RNC, saved) → Paso 3 (resumen) → Pagar con HandyPay (monthly checkout) → back to Suscripción. */
+    @Test fun w_subscribe_wizard() { RuntimeEnvironment.setQualifiers("+w1024dp-h900dp"); val vm = vm(); vm.clock = { NOW }
+        val calls = mutableListOf<Pair<String, String?>>()
+        val status = """{"rnc":"131234567","name":"Colmado La Esquina SRL","state":"none","period_end":null,"grace_ends":null,"cancel_at_period_end":false,"can_manage":false,"enforce":true,"payments_available":true,"grace_days":5,"offline_days":7,"prices":{"currency":"dop","monthly":{"amount_cents":100000},"annual":{"amount_cents":1000000}}}"""
+        vm.subClientFactory = { com.listo.pos.sub.SubClient("https://relay.test", object : com.listo.pos.sub.SubProof { override fun token(rnc: String) = "$rnc.x"; override fun certDerB64(): String? = null; override fun sign(msg: ByteArray): ByteArray? = null }) { _, u, b, _ ->
+            calls += u to b; if (u.endsWith("/checkout")) """{"url":"https://checkout.handypay.test/s/abc"}""" else status } }
+        vm.go(Screen.Subscription)
+        rule.setContent { ListoTheme { when (vm.screen) { Screen.SubWizard -> SubWizardScreen(vm); else -> SubscriptionScreen(vm) } } }; settle()
+        rule.onNodeWithTag("sub_start").performClick(); settle()
+        assertEquals(Screen.SubWizard, vm.screen); rule.onNodeWithText("Paso 1 de 3", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("RD$1,000.00 al mes, ITBIS incluido", useUnmergedTree = true).assertExists()
+        rule.onRoot().captureRoboImage("$out/sub-w1-lo-que-vas-a-pagar.png")
+        rule.onNodeWithTag("sub_wz_next").performClick(); settle(); rule.onNodeWithText("Paso 2 de 3", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("sub_wz_name").performTextInput("Colmado La Esquina SRL"); rule.onNodeWithTag("sub_wz_rnc").performTextInput("131234567"); settle()
+        rule.onRoot().captureRoboImage("$out/sub-w2-tu-negocio.png")
+        rule.onNodeWithTag("sub_wz_next").performClick(); settle(); rule.onNodeWithText("Paso 3 de 3", useUnmergedTree = true).assertExists()
+        assertEquals("131234567" to "Colmado La Esquina SRL", SubStore(vm.g!!.settings).manualRnc())   // saved exactly like the old Guardar
+        rule.onRoot().captureRoboImage("$out/sub-w3-pagar.png")
+        rule.onNodeWithTag("sub_wz_pay").performClick(); settle()
+        val co = calls.last { it.first.endsWith("/checkout") }; assertTrue(co.second!!.contains("\"interval\":\"monthly\"")); assertTrue(co.second!!.contains("131234567"))
+        assertTrue(vm.subPayPending); assertEquals(Screen.Subscription, vm.screen)
+        // back arrow on step 2 goes to step 1, on step 1 leaves the wizard
+        vm.go(Screen.SubWizard); settle(); rule.onNodeWithTag("sub_wz_next").performClick(); settle()
+        rule.onNodeWithContentDescription("Atrás").performClick(); settle(); rule.onNodeWithText("Paso 1 de 3", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("Atrás").performClick(); settle(); assertEquals(Screen.Subscription, vm.screen)
+    }
 
     /** Mis facturas: the compact folder row on Suscripción, then the list (one row per paid charge). */
     private fun invJson(): String { val d = 30L * D; val t0 = NOW - 70 * D
