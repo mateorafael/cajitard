@@ -259,28 +259,11 @@ private fun CartPanel(vm: AppVm, modifier: Modifier, onEdit: (CartLine) -> Unit)
             // Sticky total + pay
             Column(Modifier.fillMaxWidth().background(C.Paper).padding(16.dp)) {
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(bottom = 12.dp))
-                if (tot.chargeDiscountMinor > 0) Row { Text(t("discount"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ok); Text("-" + Money.formatRd(tot.chargeDiscountMinor), fontSize = 17.sp, color = C.Ok, style = PriceStyle) }
-                // Menu prices before ITBIS: show the 18% being added on top so RD$300 + RD$54 = RD$354 is clear.
-                val addedItbis = tot.lines.filter { !it.line.priceIncludesTax }.sumOf { it.itbisMinor }
-                if (tot.lines.any { !it.line.priceIncludesTax }) {
-                    Row { Text(t("cart_subtotal"), Modifier.weight(1f), fontSize = 17.sp, color = C.Muted); Text(Money.formatRd(tot.lines.sumOf { if (it.line.priceIncludesTax) it.chargeMinor else it.netMinor }), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
-                    Row(Modifier.padding(bottom = 2.dp)) { Text(t(if (tot.lines.all { it.line.priceIncludesTax || it.line.taxClass == TaxClass.ITBIS_STANDARD }) "cart_itbis_added" else "cart_itbis"), Modifier.weight(1f), fontSize = 17.sp, color = C.Muted); Text("+" + Money.formatRd(addedItbis), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
-                }
-                if (vm.tipOn && vm.cart.isNotEmpty()) Column(Modifier.padding(bottom = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.VolunteerActivism, null, tint = if (vm.tipWaived) C.Muted else C.Warn, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
-                        Text(t(if (vm.tipWaived) "tip_waived_line" else "tip_line"), Modifier.weight(1f), fontSize = 17.sp, color = if (vm.tipWaived) C.Muted else C.Ink)
-                        Text(if (vm.tipWaived) Money.formatRd(0) else "+" + Money.formatRd(tot.tipMinor), fontSize = 17.sp, color = if (vm.tipWaived) C.Muted else C.Ink, style = PriceStyle)
-                    }
-                    FilterChip(
-                        selected = vm.tipWaived,
-                        onClick = { vm.waiveTip(!vm.tipWaived) },
-                        label = { Text(t(if (vm.tipWaived) "tip_restore" else "tip_waive"), fontSize = 15.sp) },
-                        leadingIcon = { Icon(if (vm.tipWaived) Icons.Rounded.Replay else Icons.Rounded.TakeoutDining, null, modifier = Modifier.size(18.dp)) },
-                        modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = t("tip_waive_desc") },
-                    )
-                    if (vm.tipWaived) Text(t("tip_waived_hint"), fontSize = 13.sp, color = C.Muted)
-                }
+                // Prices are without ITBIS; the two toggles add 18% ITBIS and 10% propina on top, right away.
+                if (tot.discountMinor > 0) Row { Text(t("discount"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ok); Text("-" + Money.formatRd(tot.discountMinor), fontSize = 17.sp, color = C.Ok, style = PriceStyle) }
+                Row { Text(t("cart_subtotal"), Modifier.weight(1f), fontSize = 17.sp, color = C.Muted); Text(Money.formatRd(tot.taxableMinor + tot.exemptMinor), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
+                ToggleLine(t("toggle_itbis"), vm.itbisOn, tot.itbisMinor) { vm.setItbis(it) }
+                ToggleLine(t("toggle_tip"), vm.tipOn, tot.tipMinor) { vm.setTip(it) }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(t("total"), Modifier.weight(1f), fontSize = 19.sp, color = C.Muted)
                     Text(Money.formatRd(tot.totalMinor), style = PriceStyle, fontSize = 30.sp, color = C.Ink)
@@ -289,6 +272,16 @@ private fun CartPanel(vm: AppVm, modifier: Modifier, onEdit: (CartLine) -> Unit)
                 PayButton(t("charge") + " " + Money.formatRd(tot.totalMinor), vm.cart.isNotEmpty()) { vm.go(Screen.Checkout) }
             }
         }
+    }
+}
+
+@Composable
+private fun ToggleLine(label: String, on: Boolean, amount: Long, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).clickable { onChange(!on) }.semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically) {
+        Switch(on, onChange); Spacer(Modifier.width(10.dp))
+        Text(label, Modifier.weight(1f), fontSize = 17.sp, color = if (on) C.Ink else C.Muted, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+        Text((if (on) "+" else "") + Money.formatRd(if (on) amount else 0), fontSize = 17.sp, color = if (on) C.Ink else C.Muted, style = PriceStyle)
     }
 }
 
@@ -400,14 +393,11 @@ private fun OpenAmountDialog(vm: AppVm, close: () -> Unit) {
     val t = vm.t
     var amt by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
-    var tc by remember { mutableStateOf(TaxClass.ITBIS_STANDARD) }
+    val tc = TaxClass.ITBIS_STANDARD   // the sale-level ITBIS toggle decides the tax
     AlertDialog(onDismissRequest = close, containerColor = C.Paper, shape = RoundedCornerShape(28.dp), title = { Text(t("open_amount"), fontSize = 24.sp) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("RD$ " + amt.ifEmpty { "0" }, style = PriceStyle, fontSize = 40.sp, color = C.Ink)
             Field(t("description"), desc, { desc = it })
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(TaxClass.ITBIS_STANDARD to t("with_tax"), TaxClass.ITBIS_EXEMPT to t("no_tax")).forEach { (c, l) -> BubbleButton(l, Modifier.weight(1f), color = if (tc == c) C.Primary else C.Chip, textColor = if (tc == c) Color.White else C.Ink, minH = 64) { tc = c } }
-            }
             Spacer(Modifier.height(8.dp))
             Keypad({ amt = keyInput(amt, it, 2) }, t("delete"))
         }

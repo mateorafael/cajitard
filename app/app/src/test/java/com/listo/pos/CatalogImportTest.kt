@@ -105,7 +105,7 @@ class CatalogImportTest {
         v.home(); v.setTip(true); v.selectedCat = v.catalog.categories.first { it.name == "De la casa" }.id
         v.addItem(v.catalog.items.first { it.name == "GP Honey" }); v.addItem(v.catalog.items.first { it.name == "Paloma Fizz" }); idle()
         assertEquals(3000L + 3500L, v.totals.tipMinor); assertEquals(35400L + 41300L + 6500L, v.totals.totalMinor)
-        rule.onNodeWithText("Propina legal 10%", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("10% Propina legal", useUnmergedTree = true).assertExists()
         rule.onRoot().captureRoboImage("$out/propina-carrito.png")
         val t = v.totals
         g.sales.checkout(com.listo.pos.data.CheckoutRequest("tip-1", t, listOf(com.listo.pos.data.PaymentIn("CASH", t.totalMinor)), null, null))
@@ -116,15 +116,21 @@ class CatalogImportTest {
         assertEquals(30000L, v.totals.taxableMinor); assertEquals(5400L, v.totals.itbisMinor); assertEquals(3000L, v.totals.tipMinor); assertEquals(38400L, v.totals.totalMinor)
         rule.onNodeWithText("Subtotal (sin ITBIS)", useUnmergedTree = true).assertExists(); rule.onNodeWithText("+RD$54.00", useUnmergedTree = true).assertExists()
         rule.onRoot().captureRoboImage("$out/precio-sin-itbis-1-trago.png")
-        v.waiveTip(true); idle()
+        // the two toggles at the end of the sale: ITBIS off → exento, propina off → no propina; the total changes right away
+        v.setItbis(false); idle()
+        assertEquals(0L, v.totals.itbisMinor); assertEquals(30000L, v.totals.exemptMinor); assertEquals(33000L, v.totals.totalMinor)
+        rule.onNodeWithText("18% ITBIS", useUnmergedTree = true).assertExists()
+        v.setTip(false); idle()
+        assertEquals(30000L, v.totals.totalMinor)
+        rule.onRoot().captureRoboImage("$out/toggles-itbis-propina-apagados.png")
+        v.setItbis(true); idle()
         assertEquals(0L, v.totals.tipMinor); assertEquals(35400L, v.totals.totalMinor); assertEquals(5400L, v.totals.itbisMinor)
-        rule.onNodeWithText("Sin propina (para llevar)", useUnmergedTree = true).assertExists()
         rule.onRoot().captureRoboImage("$out/propina-para-llevar.png")
         val t2 = v.totals
         val togo = g.sales.checkout(com.listo.pos.data.CheckoutRequest("tip-2", t2, listOf(com.listo.pos.data.PaymentIn("CASH", t2.totalMinor)), null, null))
         val sold = g.sales.sale(togo)!!
         assertEquals(0L, (sold["tip_minor"] as Number).toLong()); assertEquals(35400L, (sold["total_minor"] as Number).toLong())
-        v.clearCart(); assertEquals(false, v.tipWaived)
+        v.clearCart(); assertEquals(false, v.tipWaived); v.setTip(true)
         v.addItem(v.catalog.items.first { it.name == "GP Honey" }); idle(); assertEquals(3000L, v.totals.tipMinor); v.clearCart()
         v.go(Screen.Cash); idle(); idle()
         rule.onAllNodesWithText("Propina del día", useUnmergedTree = true).onFirst().assertExists()

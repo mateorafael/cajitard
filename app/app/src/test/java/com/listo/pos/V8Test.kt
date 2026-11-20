@@ -82,7 +82,7 @@ class V8Test {
         rule.onNodeWithContentDescription("Guardar").performScrollTo().performClick(); idle()
         until("saved") { v.catalog.items.any { it.name == "Pastelito" } }
         val it = v.catalog.items.first { it.name == "Pastelito" }
-        assertEquals(comida, it.categoryId); assertEquals(3500L, it.priceMinor); assertTrue(it.priceIncludesTax); assertEquals(TaxClass.ITBIS_STANDARD, it.taxClass)
+        assertEquals(comida, it.categoryId); assertEquals(3500L, it.priceMinor); assertFalse(it.priceIncludesTax); assertEquals(TaxClass.ITBIS_STANDARD, it.taxClass)
         assertEquals(Screen.Pos, v.screen)
     }
 

@@ -54,8 +54,12 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var tipWaived by mutableStateOf(false); private set
     fun waiveTip(waived: Boolean) { tipWaived = waived }
     private val tipBp get() = if (tipOn && !tipWaived) CartMath.TIP_BP else 0
-    val totals by derivedStateOf { CartMath.totals(cart, globalDiscount, tipBp) }
-    fun setTip(on: Boolean) { tipOn = on; io { settings.set("tip.enabled", if (on) "1" else "0") } }
+    /** "ITBIS 18%" toggle at the end of the sale (setting "itbis.enabled"; on unless turned off). Prices are always without ITBIS. */
+    var itbisOn by mutableStateOf(true); private set
+    fun setItbis(on: Boolean) { itbisOn = on; io { settings.set("itbis.enabled", if (on) "1" else "0") } }
+    private fun saleLines() = CartMath.withToggles(cart, itbisOn, rate(TaxClass.ITBIS_STANDARD).takeIf { it > 0 } ?: 1800)
+    val totals by derivedStateOf { CartMath.totals(saleLines(), globalDiscount, tipBp) }
+    fun setTip(on: Boolean) { tipOn = on; tipWaived = false; io { settings.set("tip.enabled", if (on) "1" else "0") } }
     var setup by mutableStateOf<SetupStatus?>(null); private set
     var toast by mutableStateOf<String?>(null)
     /** Generated once per checkout attempt so a double tap / retry never double-books the sale. */
@@ -66,6 +70,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             val graph = withContext(Dispatchers.IO) { Graph.get(app) }   // DB open + migrations off the main thread
             lang = withContext(Dispatchers.IO) { graph.settings.get("ui.lang") } ?: "es"
             tipOn = withContext(Dispatchers.IO) { graph.settings.get("tip.enabled") } == "1"
+            itbisOn = withContext(Dispatchers.IO) { graph.settings.get("itbis.enabled") } != "0"
             g = graph
             reloadCatalog(); refreshSetup()
             importPending(app)
@@ -388,6 +393,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.Main) {
             clearCart(); cart = lines
             tipWaived = tipOn && (s.long("tip_minor") ?: 0L) == 0L   // keep the original sale's "para llevar" choice
+            itbisOn = (s.long("itbis_minor") ?: 0L) != 0L   // same ITBIS choice as the sale being corrected (not saved as the default)
             replacing = Replacing(saleId, q?.str("encf") ?: Money.formatRd((s.long("total_minor") ?: 0) + (s.long("tip_minor") ?: 0)), s.str("buyer_rnc"), s.str("buyer_name"))
             home()
         }
@@ -406,7 +412,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun checkout(payments: List<PaymentIn>, buyerRnc: String?, buyerName: String?) = io {
         if (subGate().blocked) { withContext(Dispatchers.Main) { toast = t("sub_blocked_title"); go(Screen.Subscription) }; return@io }   // only NEW sales are gated
-        val id = sales.checkout(CheckoutRequest(checkoutKey, CartMath.totals(cart, globalDiscount, tipBp), payments, buyerRnc, buyerName))
+        val id = sales.checkout(CheckoutRequest(checkoutKey, CartMath.totals(saleLines(), globalDiscount, tipBp), payments, buyerRnc, buyerName))
         val old = replacing
         if (old != null) {   // the corrected sale replaces the old one (deleted, number voided, or credit note if it was already given)
             val r = sales.voidInWindow(old.saleId, "edit-" + id)

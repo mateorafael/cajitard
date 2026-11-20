@@ -126,12 +126,13 @@ data class InvDetail(val sale: Row, val lines: List<Row>, val history: List<Pair
     val delivered get() = sale.str("delivered_at") != null && sale.str("encf") != null
 }
 
-/** "Editar": rebuilds a cart from a saved sale so the corrected sale charges the same per line (discounts are folded into the price). */
+/** "Editar": rebuilds a cart from a saved sale so the corrected sale charges the same per line (discounts are folded into the price).
+ *  The price is the pre-ITBIS net: the sale-level ITBIS toggle adds the tax back on top. */
 object EditCart {
     fun fromLines(lines: List<Row>): List<com.listo.pos.core.CartLine> = lines.map { l ->
-        val qty = l.long("qty_milli")!!; val charge = l.long("net_minor")!! + l.long("itbis_minor")!!
+        val qty = l.long("qty_milli")!!; val net = l.long("net_minor")!!
         com.listo.pos.core.CartLine(com.listo.pos.core.UuidV7.new(), l.str("item_id"), l.str("description") ?: "", l.str("unit") ?: "UND", qty,
-            Money.divRound(charge * 1000, qty), com.listo.pos.core.TaxClass.valueOf(l.str("tax_class")!!), l.int("tax_rate_bp") ?: 0,
-            unitCostMinor = l.long("unit_cost_minor"), isOpenAmount = l.long("is_open_amount") == 1L, priceIncludesTax = true)
+            Money.divRound(net * 1000, qty), com.listo.pos.core.TaxClass.valueOf(l.str("tax_class")!!), l.int("tax_rate_bp") ?: 0,
+            unitCostMinor = l.long("unit_cost_minor"), isOpenAmount = l.long("is_open_amount") == 1L, priceIncludesTax = false)
     }
 }

@@ -107,7 +107,7 @@ fun CatalogScreen(vm: AppVm) {
                         Column(Modifier.weight(1f)) {
                             Text(i.name, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = C.Ink, maxLines = 1)
                             Text(Money.formatRd(i.priceMinor) + (if (i.isBulk) " / " + i.unit.lowercase() else "") +
-                                "  ·  " + (i.categoryId?.let(folderName::get) ?: t("no_folder")) + "  ·  " + t("short_" + i.taxClass.name), fontSize = 17.sp, color = C.Muted, maxLines = 1)
+                                "  ·  " + (i.categoryId?.let(folderName::get) ?: t("no_folder")), fontSize = 17.sp, color = C.Muted, maxLines = 1)
                         }
                         OutlineBubble(t("edit"), icon = Icons.Rounded.Edit) { vm.go(Screen.EditItem(i.id)) }
                         Spacer(Modifier.width(8.dp))
@@ -133,7 +133,7 @@ fun EditItemScreen(vm: AppVm, id: String?, folder: String? = null) {
     var name by remember { mutableStateOf("") }; var nameEn by remember { mutableStateOf("") }; var desc by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }; var cost by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("PRODUCT") }; var unit by remember { mutableStateOf("UND") }
-    var tc by remember { mutableStateOf(TaxClass.ITBIS_STANDARD) }; var incl by remember { mutableStateOf(true) }
+    var tc by remember { mutableStateOf(TaxClass.ITBIS_STANDARD) }; var incl by remember { mutableStateOf(false) }
     var track by remember { mutableStateOf(false) }; var catId by remember { mutableStateOf(folder) }
     var image by remember { mutableStateOf<String?>(null) }; var art by remember { mutableStateOf<String?>(null) }
     var more by remember { mutableStateOf(false) }; var taxHelp by remember { mutableStateOf(false) }
@@ -170,18 +170,14 @@ fun EditItemScreen(vm: AppVm, id: String?, folder: String? = null) {
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(t("name"), name, { name = it }, big = true)
-                Field(t("price") + if (kind == "BULK") " / ${unit.lowercase()}" else " (RD$)", price, { price = it }, numeric = true, big = true,
+                Field(t("price") + (if (kind == "BULK") " / ${unit.lowercase()}" else " (RD$)") + " " + t("price_no_itbis"), price, { price = it }, numeric = true, big = true,
                     error = if (price.isNotEmpty() && priceMinor == null) t("invalid_amount") else null)
                 Field(t("description_optional"), desc, { desc = it })
                 Section(t("folder_q"))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip(t("no_folder"), catId == null) { catId = null }
                     vm.catalog.categories.forEach { c -> Chip(c.name, catId == c.id) { catId = c.id } } }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Section(t("tax_q")); Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { taxHelp = true }, modifier = Modifier.heightIn(min = TAP.dp)) {
-                        Icon(Icons.Rounded.HelpOutline, null, tint = C.Primary); Spacer(Modifier.width(6.dp)); Text(t("what_is_this"), color = C.Primary, fontSize = 18.sp, fontWeight = FontWeight.Bold) } }
-                TaxChoice(vm, tc) { tc = it }
+                // No per-product tax: ITBIS 18% and propina 10% are toggled at the end of each sale.
                 TextButton(onClick = { more = !more }, modifier = Modifier.heightIn(min = TAP.dp)) {
                     Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = C.Primary); Spacer(Modifier.width(6.dp))
                     Text(t("more_options"), color = C.Primary, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
@@ -192,7 +188,6 @@ fun EditItemScreen(vm: AppVm, id: String?, folder: String? = null) {
                             kind = k; if (k == "BULK" && unit == "UND") unit = "LB"; if (k != "BULK") unit = "UND" } } }
                     if (kind == "BULK") Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
                         listOf("LB", "KG", "L", "GAL").forEach { u -> Chip(u, unit == u, Modifier.weight(1f)) { unit = u } } }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = TAP.dp)) { Switch(incl, { incl = it }); Text("  " + t("price_includes_itbis"), fontSize = 18.sp) }
                     Field(t("cost_optional"), cost, { cost = it }, numeric = true)
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = TAP.dp)) { Switch(track, { track = it }); Text("  " + t("track_stock"), fontSize = 18.sp) }
                     Field(t("name_en"), nameEn, { nameEn = it })

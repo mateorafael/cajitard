@@ -83,6 +83,16 @@ object CartMath {
     const val TIP_BP = 1000
     fun tipOf(netBeforeItbisMinor: Long, tipBp: Int): Long = if (tipBp <= 0 || netBeforeItbisMinor <= 0) 0 else Money.pct(netBeforeItbisMinor, tipBp)
 
+    /**
+     * Sale-level toggles (replace the per-product tax): every price is taken as WITHOUT ITBIS and,
+     * when [itbisOn], 18% ([itbisBp]) is added on top; otherwise every line goes exento (indicador 4).
+     * Typed prices that were entered "with ITBIS" (old catalog setting) are no longer special.
+     */
+    fun withToggles(lines: List<CartLine>, itbisOn: Boolean, itbisBp: Int): List<CartLine> = lines.map {
+        if (itbisOn) it.copy(taxClass = TaxClass.ITBIS_STANDARD, taxBp = itbisBp, priceIncludesTax = false)
+        else it.copy(taxClass = TaxClass.ITBIS_EXEMPT, taxBp = 0, priceIncludesTax = false)
+    }
+
     fun totals(lines: List<CartLine>, global: Discount? = null, tipBp: Int = 0): CartTotals {
         val gross = lines.map { Money.extend(it.qtyMilli, it.unitPriceMinor) }
         val lineDisc = lines.mapIndexed { i, l -> discountOf(gross[i], l.discount) }
