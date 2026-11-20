@@ -115,7 +115,8 @@ fun AnalyticsScreen(vm: AppVm) {
     var period by rememberSaveable { mutableStateOf(RPeriod.TODAY) }
     var custom by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
     var picking by remember { mutableStateOf(false) }
-    var st by remember { mutableStateOf<ReportStats?>(null) }
+    /** Stats together with the window they were computed for: the chart must never pair new-period labels with old-period buckets. */
+    var st by remember { mutableStateOf<Pair<ReportStats, RWindow>?>(null) }
     var loading by remember { mutableStateOf(true) }
     val today = LocalDate.now(zone)
     val w = remember(period, custom, today) { RWindow.of(period, today, custom) }
@@ -127,7 +128,7 @@ fun AnalyticsScreen(vm: AppVm) {
         loading = true
         st = withContext(vm.dbx) {
             val (pf, pt) = Periods.previous(w.from, w.toExcl, Instant.now(), zone, w.byMonth)
-            g.reports.stats(label, Periods.utc(w.from, zone), Periods.utc(w.toExcl, zone), pf, pt, w.grain)
+            g.reports.stats(label, Periods.utc(w.from, zone), Periods.utc(w.toExcl, zone), pf, pt, w.grain) to w
         }
         loading = false
     }
@@ -155,9 +156,10 @@ fun AnalyticsScreen(vm: AppVm) {
             RPeriod.entries.forEach { p -> PeriodChip(t(p.key), p == period, if (p == RPeriod.CUSTOM) Icons.Rounded.CalendarMonth else null) {
                 if (p == RPeriod.CUSTOM) picking = true else period = p } }
         }
-        AnimatedContent(st, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, contentKey = { it?.fromUtc + it?.toUtc }, label = "report") { s ->
-            if (s == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = C.Primary) }
-            else ReportBody(vm, s, w, period, loading, onPdf = { pdf(s) }, onXlsx = { xlsx(s) })
+        AnimatedContent(st, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) }, contentKey = { it?.first?.fromUtc + it?.first?.toUtc }, label = "report") { sw ->
+            val s = sw?.first
+            if (sw == null || s == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = C.Primary) }
+            else ReportBody(vm, s, sw.second, period, loading, onPdf = { pdf(s) }, onXlsx = { xlsx(s) })
         }
     }
     if (picking) {

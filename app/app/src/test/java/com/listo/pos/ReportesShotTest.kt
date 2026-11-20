@@ -3,7 +3,7 @@ package com.listo.pos
 import android.app.Application
 import android.os.Looper
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.*
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.listo.pos.core.*
@@ -65,5 +65,28 @@ class ReportesShotTest {
 
     @Config(qualifiers = "w1024dp-h1500dp-xhdpi") @Test fun tablet() { val v = vm(); seed(v); shot(v, "reportes-tablet.png") }
     @Config(qualifiers = "w411dp-h2600dp-xhdpi") @Test fun phone() { val v = vm(); seed(v); shot(v, "reportes-telefono.png") }
+    /** Regression: "7 días" / "Este mes" used to crash; old per-product-tax sales + new toggle sales over several days. */
+    @Config(qualifiers = "w1024dp-h1500dp-xhdpi") @Test fun week_and_month_with_mixed_tax_models() {
+        val v = vm(); seed(v)
+        val g = v.g!!; val z = ZoneId.systemDefault(); val today = LocalDate.now(z); val cafe = v.catalog.items.first { it.name == "Café" }
+        for (d in 0..3) {   // new model: same product, ITBIS on/off toggled, propina, a free amount
+            Clock.nowMs = { today.minusDays(d.toLong()).atTime(10, 0).atZone(z).toInstant().toEpochMilli() }
+            val ls = CartMath.withToggles(listOf(CartLine("c$d", cafe.id, "Café", qtyMilli = 1000, unitPriceMinor = cafe.priceMinor, taxClass = cafe.taxClass, taxBp = 1800, priceIncludesTax = true),
+                CartLine("o$d", null, "Otro monto", qtyMilli = 1000, unitPriceMinor = 10000, taxClass = TaxClass.ITBIS_STANDARD, taxBp = 1800, isOpenAmount = true, priceIncludesTax = true)), d % 2 == 0, 1800)
+            val t = CartMath.totals(ls, null, if (d % 2 == 1) CartMath.TIP_BP else 0)
+            g.sales.checkout(CheckoutRequest("nw-$d", t, listOf(PaymentIn("CASH", t.totalMinor)), null, null, null))
+        }
+        Clock.nowMs = saved
+        rule.setContent { ListoTheme { AnalyticsScreen(v) } }
+        fun settle() { repeat(30) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(30) }; rule.waitForIdle() }
+        settle()
+        for (chip in listOf("7 días", "Este mes", "Mes pasado", "Ayer", "Hoy")) {
+            rule.onNodeWithText(chip, useUnmergedTree = true).performClick(); settle()
+            if (chip != "Mes pasado") rule.onAllNodesWithText("Más vendidos", useUnmergedTree = true).onFirst().assertExists()
+            if (chip == "7 días") rule.onRoot().captureRoboImage("$out/reportes-7-dias.png")
+            if (chip == "Este mes") rule.onRoot().captureRoboImage("$out/reportes-este-mes.png")
+        }
+    }
+
     @Config(qualifiers = "w1024dp-h640dp-xhdpi") @Test fun empty() { val v = vm(); shot(v, "reportes-vacio.png") }
 }
