@@ -36,7 +36,7 @@ object ReceiptLoader {
             s.str("kind")!!, s.int("ecf_type")!!, q?.str("encf"),
             DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm").format(Instant.parse(s.str("created_at")).atZone(ZoneId.systemDefault())),
             s.str("buyer_rnc"), s.str("buyer_name"),
-            g.sales.lines(saleId).map { ReceiptData.Line(Money.formatQty(it.long("qty_milli")!!), it.str("description")!!, it.long("net_minor")!!) },
+            g.sales.lines(saleId).map { ReceiptData.Line(Money.formatQty(it.long("qty_milli")!!), it.str("description")!!, it.long("gross_minor")!!) },
             s.long("subtotal_minor")!!, s.long("discount_minor")!!, s.long("itbis_minor")!!, s.long("total_minor")!! + (s.long("tip_minor") ?: 0),
             pays.map { I18n.t(if (es) "es" else "en", it.str("method")!!) to it.long("amount_minor")!! }, pays.sumOf { it.long("change_minor") ?: 0 },
             q?.str("qr_url"), q?.str("security_code"), q?.str("signed_at"), if (sim) "SIMULATED" else q?.str("state"), q?.int("is_contingency") == 1,

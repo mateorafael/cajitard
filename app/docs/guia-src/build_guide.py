@@ -15,7 +15,7 @@ def st(n, title, ver, hac, img, cap="Pantalla real de CajitaRD (datos de ejemplo
             f'<div class="hac"><b class="t">Lo que tienes que hacer</b>{hac}</div></div><figure class="s"><img src="v8/{img}"><figcaption>{cap}</figcaption></figure></div>\n')
 
 # --- Etapa 4 · 4: putting the certificate into the app (new 13-step wizard) ---
-cert_new = (st("A", "Abre el asistente DGII", "Arriba sale <b>Facturas DGII: falta configurar</b>. En el Menú, el cuadro <b>DGII</b> dice “Falta”.", "Toca <b>Configurar</b> arriba, o <b>Menú → DGII</b>.", "v8-menu.png")
+cert_new = (st("A", "Abre el asistente DGII", "Arriba sale <b>Facturas DGII: falta configurar</b>. En Opciones, el cuadro <b>DGII</b> dice “Falta”.", "Toca <b>Configurar</b> arriba, o <b>Opciones → DGII</b>.", "v8-menu.png")
  + st("B", "Paso 6: ¿Cómo vas a firmar tus facturas?", "Dos opciones grandes.", "Toca <b>Firmo yo (certificado propio)</b> y luego <b>Seguir</b>.", "05-firma.png")
  + st("C", "Paso 7: Busca tu firma digital", "Un botón para escoger el archivo que termina en <b>.p12</b>.", "Tócalo, abre <b>Descargas</b> y toca tu archivo.", "06-archivo.png")
  + st("D", "Paso 8: Escribe la contraseña de tu firma", "Un cuadro para la contraseña.", "Escríbela igualita y toca <b>Seguir</b>. Si sale un error, mira la tabla de abajo.", "07-clave.png"))
@@ -56,7 +56,7 @@ p1 = '''
 <li>Si Android te avisa, toca <b>Ajustes</b> y activa <b>Permitir de esta fuente</b>.</li><li>Vuelve atrás y toca <b>Instalar</b>.</li></ol>
 <div class="tip"><b>¿Ya tenías la app?</b> Instala encima. Tus ventas y productos se quedan.</div>
 <div class="step"><div class="num">2</div><h2>La pantalla de inicio</h2></div>
-<ol><li>Arriba ves el logo, el aviso <span class="btn w">Facturas DGII: falta configurar</span> (es normal), <b>EN</b> para inglés y <span class="btn">Menú</span>.</li>
+<ol><li>Arriba ves el logo, el aviso <span class="btn w">Facturas DGII: falta configurar</span> (es normal), <b>EN</b> para inglés y <span class="btn">Opciones</span>.</li>
 <li>A la derecha está la <b>Venta actual</b> y el botón verde <span class="btn g">COBRAR</span>.</li>
 <li>La primera vez salen dos botones: <span class="btn">Agrega tu primer producto</span> y <span class="btn" style="background:#F2A33A;color:#16212B">Agrega tu primer tipo de producto</span>.</li></ol>
 <img class="shot" src="v8/v8-inicio-vacio.png">
@@ -71,8 +71,8 @@ p1 = '''
 <li>Toca <span class="btn">Tomar foto</span> o <span class="btn">Escoger foto</span>.</li>
 <li>Escribe el <b>Nombre</b> y el <b>Precio</b>. Toca <span class="btn g">Guardar</span>.</li></ol>
 <img class="shot" src="v8/v8-carpeta.png">
-<div class="tip"><b>El precio que pones es el que paga el cliente.</b> El ITBIS ya va incluido. ¿Algo no lleva ITBIS? Lo cambias en <b>Menú → Impuestos</b>.</div>
-<div class="tip"><b>¿Quieres cambiar o borrar un producto?</b> <b>Menú → Editar productos</b>.</div>
+<div class="tip"><b>El precio que pones es sin ITBIS.</b> Al final de la venta, el interruptor <b>18% ITBIS</b> le suma el 18% al total y <b>10% Propina legal</b> suma el 10%, si lo usas. ¿Una venta no lleva ITBIS? Apaga el interruptor.</div>
+<div class="tip"><b>¿Quieres cambiar o borrar un producto?</b> <b>Opciones → Editar productos</b>.</div>
 <div class="step pb"><div class="num">5</div><h2>Haz una venta</h2></div>
 <ol><li>Toca la foto del producto. Cada toque suma uno. ¿Algo sin producto? Toca <b>Otro monto</b>.</li>
 <li>Toca <span class="btn g">COBRAR</span> y escoge: <b>Efectivo</b>, <b>Tarjeta</b>, <b>Transferencia</b> o <b>Crédito</b>.</li>
@@ -81,7 +81,7 @@ p1 = '''
 <li>Toca <span class="btn g">Cobrar</span> para terminar.</li></ol>
 <img class="shot" src="v8/3-cobrar.png">
 <div class="step pb"><div class="num">6</div><h2>El cuadre de caja</h2></div>
-<p>Puedes vender sin abrir la caja. El cuadre es opcional. Ve a <b>Menú → Cuadre de caja</b>. Son 3 pasos:</p>
+<p>Puedes vender sin abrir la caja. El cuadre es opcional. Ve a <b>Opciones → Cuadre de caja</b>. Son 3 pasos:</p>
 <ol><li><b>Abrir caja con</b>: escribe con cuánto efectivo empiezas y toca <span class="btn">OK</span>. Si te equivocaste, toca <b>Corregir</b>.</li>
 <li><b>Ventas en el día</b>: ahí ves cuánto has vendido hoy, en efectivo, con tarjeta o por transferencia. Si hubo <b>devoluciones</b>, sale una línea roja: tócala y ves a qué hora fue, qué se había vendido, qué se devolvió y cuánto dinero se devolvió.</li>
 <li><b>Cerrar caja</b>: cuenta el efectivo, escríbelo y toca <span class="btn">Cerrar caja</span>. La app te dice si <b>cuadra perfecto</b>, si <b>sobra</b> o si <b>falta</b>.</li></ol>
@@ -89,15 +89,15 @@ p1 = '''
 <div class="tip"><b>Debe haber</b> = lo que abriste + lo que vendiste en efectivo − lo que devolviste en efectivo. Después de cerrar puedes <b>imprimir</b> o <b>compartir</b> el resumen.</div>
 <div class="step"><div class="num">7</div><h2>Conecta la impresora</h2></div>
 <ol><li>Prende la impresora y emparéjala en <b>Ajustes de Android → Bluetooth</b>.</li>
-<li>En la app: <b>Menú → Impresora</b>. Acepta el permiso de Bluetooth.</li>
+<li>En la app: <b>Opciones → Impresora</b>. Acepta el permiso de Bluetooth.</li>
 <li>Toca tu impresora, escoge el <b>Papel</b> y toca <span class="btn">Imprimir prueba</span>.</li></ol>
-<div class="step pb"><div class="num">8</div><h2>El Menú</h2></div>
+<div class="step pb"><div class="num">8</div><h2>Opciones</h2></div>
 <img class="shot" src="v8/v8-menu.png">
 <ul class="check"><li><b>Editar productos</b>: cambia, ordena o borra productos y carpetas.</li><li><b>Cuadre de caja</b>: abrir, ver las ventas del día y cerrar.</li>
 <li><b>Facturas</b> y <b>Facturas recibidas</b>: las tuyas y las que te mandan tus suplidores.</li><li><b>Ventas</b> y <b>Reportes</b>: lo que has vendido.</li>
 <li><b>Impresora</b>, <b>DGII</b> (el asistente de la Parte 2) y <b>Ajustes</b>.</li><li><b>Ayuda con configuración</b>: esta misma guía, dentro de la app y sin internet.</li></ul>
 <div class="step pb"><div class="num">9</div><h2>Ver tus facturas</h2></div>
-<ol><li><b>Menú → Facturas</b>. Escoge las fechas y, si quieres, el estado: <span class="btn g">Aceptada</span> <span class="btn" style="background:#9A5B00">Pendiente</span> <span class="btn" style="background:#B42318">Rechazada</span>.</li>
+<ol><li><b>Opciones → Facturas</b>. Escoge las fechas y, si quieres, el estado: <span class="btn g">Aceptada</span> <span class="btn" style="background:#9A5B00">Pendiente</span> <span class="btn" style="background:#B42318">Rechazada</span>.</li>
 <li>Busca por e-NCF, RNC del cliente o monto. Toca una factura para ver el detalle, <b>Reimprimir</b>, <b>Reintentar envío</b> o <b>Ver QR</b>.</li>
 <li>Para tu contador: <span class="btn w">PDF</span> o <span class="btn w">Excel</span>.</li></ol>
 <img class="shot" src="v8/4-facturas.png" style="width:88%;display:block;margin:6px auto">

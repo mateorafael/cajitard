@@ -131,8 +131,12 @@ data class InvDetail(val sale: Row, val lines: List<Row>, val history: List<Pair
 object EditCart {
     fun fromLines(lines: List<Row>): List<com.listo.pos.core.CartLine> = lines.map { l ->
         val qty = l.long("qty_milli")!!; val net = l.long("net_minor")!!
+        // Folding the discount into the unit price can be a cent off (e.g. 3 × 33.33 − 10%): then keep the price and carry the exact discount.
+        val folded = Money.divRound(net * 1000, qty); val unit = l.long("unit_price_minor") ?: folded; val gross = l.long("gross_minor") ?: net
+        val foldOk = Money.extend(qty, folded) == net || Money.extend(qty, unit) != gross || gross < net
         com.listo.pos.core.CartLine(com.listo.pos.core.UuidV7.new(), l.str("item_id"), l.str("description") ?: "", l.str("unit") ?: "UND", qty,
-            Money.divRound(net * 1000, qty), com.listo.pos.core.TaxClass.valueOf(l.str("tax_class")!!), l.int("tax_rate_bp") ?: 0,
+            if (foldOk) folded else unit, com.listo.pos.core.TaxClass.valueOf(l.str("tax_class")!!), l.int("tax_rate_bp") ?: 0,
+            discount = if (foldOk) null else com.listo.pos.core.Discount.Amount(gross - net),
             unitCostMinor = l.long("unit_cost_minor"), isOpenAmount = l.long("is_open_amount") == 1L, priceIncludesTax = false)
     }
 }

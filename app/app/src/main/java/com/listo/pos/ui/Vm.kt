@@ -56,7 +56,9 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     private val tipBp get() = if (tipOn && !tipWaived) CartMath.TIP_BP else 0
     /** "ITBIS 18%" toggle at the end of the sale (setting "itbis.enabled"; on unless turned off). Prices are always without ITBIS. */
     var itbisOn by mutableStateOf(true); private set
-    fun setItbis(on: Boolean) { itbisOn = on; io { settings.set("itbis.enabled", if (on) "1" else "0") } }
+    /** The saved choice for new sales. While correcting a sale ("Editar") the switch follows that sale and is not saved. */
+    private var itbisSaved = true
+    fun setItbis(on: Boolean) { itbisOn = on; if (replacing == null) { itbisSaved = on; io { settings.set("itbis.enabled", if (on) "1" else "0") } } }
     private fun saleLines() = CartMath.withToggles(cart, itbisOn, rate(TaxClass.ITBIS_STANDARD).takeIf { it > 0 } ?: 1800)
     val totals by derivedStateOf { CartMath.totals(saleLines(), globalDiscount, tipBp) }
     fun setTip(on: Boolean) { tipOn = on; tipWaived = false; io { settings.set("tip.enabled", if (on) "1" else "0") } }
@@ -70,7 +72,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             val graph = withContext(Dispatchers.IO) { Graph.get(app) }   // DB open + migrations off the main thread
             lang = withContext(Dispatchers.IO) { graph.settings.get("ui.lang") } ?: "es"
             tipOn = withContext(Dispatchers.IO) { graph.settings.get("tip.enabled") } == "1"
-            itbisOn = withContext(Dispatchers.IO) { graph.settings.get("itbis.enabled") } != "0"
+            itbisOn = withContext(Dispatchers.IO) { graph.settings.get("itbis.enabled") } != "0"; itbisSaved = itbisOn
             g = graph
             reloadCatalog(); refreshSetup()
             importPending(app)
@@ -376,11 +378,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun loadDemo() = io { catalog.loadDemo(); withContext(Dispatchers.Main) { reloadCatalog() } }
     fun addOpenAmount(amountMinor: Long, desc: String, tc: TaxClass) {
-        cart = cart + CartLine(UuidV7.new(), null, desc, "UND", 1000, amountMinor, tc, rate(tc), isOpenAmount = true, priceIncludesTax = true) // typed amount = what the customer pays
+        cart = cart + CartLine(UuidV7.new(), null, desc, "UND", 1000, amountMinor, tc, rate(tc), isOpenAmount = true) // typed amount is without ITBIS, like every price: the ITBIS switch adds 18% on top
     }
     fun setQty(key: String, qtyMilli: Long) { cart = if (qtyMilli <= 0) cart.filterNot { it.key == key } else cart.map { if (it.key == key) it.copy(qtyMilli = qtyMilli) else it } }
     fun setLineDiscount(key: String, d: Discount?) { cart = cart.map { if (it.key == key) it.copy(discount = d) else it } }
-    fun clearCart() { cart = emptyList(); globalDiscount = null; tipWaived = false; checkoutKey = UuidV7.new() }
+    fun clearCart() { cart = emptyList(); globalDiscount = null; tipWaived = false; checkoutKey = UuidV7.new(); if (replacing == null) itbisOn = itbisSaved }
 
     // ---------- correction window (hold before sending to the DGII) ----------
     /** Sale being corrected with "Editar": checkout replaces it. */
@@ -413,12 +415,13 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun checkout(payments: List<PaymentIn>, buyerRnc: String?, buyerName: String?) = io {
         if (subGate().blocked) { withContext(Dispatchers.Main) { toast = t("sub_blocked_title"); go(Screen.Subscription) }; return@io }   // only NEW sales are gated
-        val id = sales.checkout(CheckoutRequest(checkoutKey, CartMath.totals(saleLines(), globalDiscount, tipBp), payments, buyerRnc, buyerName))
+        val req = CheckoutRequest(checkoutKey, CartMath.totals(saleLines(), globalDiscount, tipBp), payments, buyerRnc, buyerName)
         val old = replacing
-        if (old != null) {   // the corrected sale replaces the old one (deleted, number voided, or credit note if it was already given)
-            val r = sales.voidInWindow(old.saleId, "edit-" + id)
-            withContext(Dispatchers.Main) { replacing = null; if (r == VoidResult.AlreadySent) toast = t("hold_too_late") }
-        }
+        // The corrected sale replaces the old one (deleted, number voided, or credit note if it was already given), in ONE transaction.
+        // If the old one reached the DGII while the cashier was editing, nothing is charged: it would be the same sale twice.
+        val id = if (old == null) sales.checkout(req) else db.tx { if (!sales.correctable(old.saleId)) null else sales.checkout(req).also { sales.voidInWindow(old.saleId, "edit-" + it) } }
+        if (id == null) { withContext(Dispatchers.Main) { replacing = null; clearCart(); toast = t("hold_too_late") }; return@io }
+        if (old != null) withContext(Dispatchers.Main) { replacing = null }
         runCatching { ecf.prepareAll() }       // allocate + sign right away when DGII is configured (works offline)
         EcfWorker.kick(getApplication())
         ecf.holdEndMs(id)?.let { EcfWorker.kickAt(getApplication(), id, it) }

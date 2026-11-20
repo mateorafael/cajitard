@@ -42,6 +42,8 @@ data class LineTotals(
     val chargeDiscountMinor: Long = discountMinor,
 ) {
     val chargeMinor get() = netMinor + itbisMinor
+    /** Discount to SHOW next to the line: the pre-ITBIS amount (same number as the receipt), except old ITBIS-included prices. */
+    val shownDiscountMinor get() = if (line.priceIncludesTax) chargeDiscountMinor else discountMinor
 }
 
 data class CartTotals(
@@ -65,6 +67,8 @@ data class CartTotals(
     val totalMinor get() = goodsTotalMinor + tipMinor
     /** Customer-facing discount (what the cashier typed / sees). */
     val chargeDiscountMinor get() = lines.sumOf { it.chargeDiscountMinor }
+    /** Discount shown in the cart, at checkout and on the receipt (always the same pre-ITBIS number). */
+    val shownDiscountMinor get() = lines.sumOf { it.shownDiscountMinor }
 }
 
 object CartMath {

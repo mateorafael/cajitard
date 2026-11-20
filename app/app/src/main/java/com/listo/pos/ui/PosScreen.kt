@@ -314,7 +314,7 @@ private fun CartRow(vm: AppVm, lt: LineTotals, onEdit: (CartLine) -> Unit) {
             Column(Modifier.weight(1f).padding(start = 12.dp).clickable { onEdit(l) }.semantics(mergeDescendants = true) {}) {
                 Text(l.description, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(Money.formatRd(if (l.priceIncludesTax) lt.chargeMinor else lt.netMinor), style = PriceStyle, fontSize = 18.sp, color = C.Ink)
-                if (lt.chargeDiscountMinor > 0) Text("-" + Money.formatRd(lt.chargeDiscountMinor), fontSize = 15.sp, color = C.Ok)
+                if (lt.shownDiscountMinor > 0) Text("-" + Money.formatRd(lt.shownDiscountMinor), fontSize = 15.sp, color = C.Ok)
             }
             if (l.unit == "UND" && !l.isOpenAmount) {
                 val q = l.qtyMilli / 1000

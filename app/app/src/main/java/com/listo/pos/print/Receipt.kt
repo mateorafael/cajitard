@@ -13,7 +13,7 @@ data class ReceiptData(
     val footer: String?,
     /** Propina legal 10% (0 = not charged). [total] already includes it. */
     val tip: Long = 0,
-) { /** [amount] is the pre-ITBIS net (base), also when the price was entered with ITBIS included. */
+) {     /** [amount] is the line before discounts and before ITBIS, so the lines add up to [subtotal]. */
     data class Line(val qty: String, val desc: String, val amount: Long) }
 
 object ReceiptRenderer {
@@ -45,10 +45,11 @@ object ReceiptRenderer {
         if (!d.buyerRnc.isNullOrBlank()) o += Block.Text((if (es) "RNC Comprador: " else "Buyer RNC: ") + d.buyerRnc)
         if (!d.buyerName.isNullOrBlank()) o += Block.Text((if (es) "Razón social: " else "Buyer: ") + d.buyerName)
         o += Block.Rule
+        // Order (as on the sales screen): line prices sin ITBIS, [Descuento], Subtotal sin ITBIS, ITBIS, Propina, TOTAL — each line adds up to the next.
         for (l in d.lines) o += Block.Pair2("${l.qty} ${l.desc}", Money.format(l.amount))
         o += Block.Rule
-        o += Block.Pair2("Subtotal sin ITBIS", Money.format(d.subtotal))
         if (d.discount != 0L) o += Block.Pair2(if (es) "Descuento" else "Discount", "-" + Money.format(d.discount))
+        o += Block.Pair2(if (es) "Subtotal sin ITBIS" else "Subtotal before ITBIS", Money.format(d.subtotal - d.discount))
         o += Block.Pair2("ITBIS", Money.format(d.itbis))
         if (d.tip != 0L) o += Block.Pair2(if (es) "Propina legal 10%" else "Service charge 10%", Money.format(d.tip))
         o += Block.Pair2("TOTAL", "RD$" + Money.format(d.total), bold = true)
