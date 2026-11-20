@@ -126,7 +126,7 @@ fun SubscriptionScreen(vm: AppVm) {
     LaunchedEffect(vm.g, snap.view?.rnc, vm.subTick) { identity = vm.subIdentity() }
     LaunchedEffect(Unit) { vm.subMsg = null; vm.checkSub(force = true) }
     var annual by remember { mutableStateOf(false) }
-    var codeOpen by remember { mutableStateOf(false) }; var code by remember { mutableStateOf("") }
+    var codeOpen by remember { mutableStateOf(true) }; var code by remember { mutableStateOf("") }
     var rncIn by remember { mutableStateOf("") }; var nameIn by remember { mutableStateOf("") }
     val now = maxOf(vm.clock(), snap.maxSeenMs)
     val show = when {
@@ -144,7 +144,7 @@ fun SubscriptionScreen(vm: AppVm) {
         Show.NONE, Show.UNKNOWN -> t("sub_status_none") to (if (red) C.Danger else C.Muted)
         Show.OVERDUE -> t("sub_status_overdue") to C.Danger
     }
-    val explain = t(when (show) { Show.ACTIVE -> "sub_explain_active"; Show.UNTIL -> "sub_explain_until"; Show.FREE -> "sub_explain_free"; Show.NONE -> "sub_explain_none"; Show.OVERDUE -> "sub_explain_overdue"; Show.UNKNOWN -> "sub_explain_unknown" })
+    val explain = t(when (show) { Show.ACTIVE -> "sub_explain_active"; Show.UNTIL -> "sub_explain_until"; Show.FREE -> "sub_explain_free"; Show.NONE -> "sub_explain_none"; Show.OVERDUE -> "sub_explain_overdue"; Show.UNKNOWN -> if ((identity.first ?: v?.rnc) == null) "sub_explain_no_rnc" else "sub_explain_unknown" })
     val monthly = v?.monthlyCents ?: 100000L; val annualC = v?.annualCents ?: 1000000L
     val payOk = v?.paymentsAvailable == true
     Column(Modifier.fillMaxSize().background(C.Bg).testTag("sub_screen")) {
@@ -221,8 +221,8 @@ fun SubscriptionScreen(vm: AppVm) {
                         TextButton(onClick = { codeOpen = !codeOpen }, modifier = Modifier.heightIn(min = 56.dp).testTag("sub_code_toggle")) { Text(if (codeOpen) t("sub_close") else t("sub_code_open"), fontSize = 18.sp) }
                     }
                     if (codeOpen) {
-                        Field(t("sub_code_label"), code, { code = it.uppercase().take(40) }, help = t("sub_code_help"), modifier = Modifier.testTag("sub_code"))
-                        if (rnc == null) Text(t("sub_code_use_rnc"), fontSize = 17.sp, color = C.Muted, modifier = Modifier.padding(bottom = 8.dp))
+                        Field(t("sub_code_label"), code, { code = it.uppercase().take(40) }, modifier = Modifier.testTag("sub_code"))
+                        Spacer(Modifier.height(8.dp))
                         BubbleButton(t("sub_code_use"), enabled = code.trim().length >= 4 && !vm.subBusy, modifier = Modifier.fillMaxWidth().testTag("sub_code_use")) { if (rnc == null) vm.subRedeem(code, rncIn, nameIn) else vm.subRedeem(code) }
                     }
                 }

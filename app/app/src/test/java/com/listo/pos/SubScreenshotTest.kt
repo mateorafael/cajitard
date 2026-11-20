@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.robolectric.RuntimeEnvironment
 import androidx.test.core.app.ApplicationProvider
@@ -62,7 +63,7 @@ class SubScreenshotTest {
     @Test fun s9_offline_block() { val vm = vm(); vm.clock = { NOW + 9 * D }; val st = SubStore(vm.g!!.settings); st.saveOk(v("active", NOW + 60 * D, NOW + 65 * D), NOW); st.touch(NOW + 9 * D); vm.subSnap = st.load(); rule.setContent { ListoTheme { SubBlockScreen(vm) } }; settle(); rule.onRoot().captureRoboImage("$out/sub-9-bloqueo-sin-internet.png") }
     /** First screen when no RNC is saved yet: RNC + name card, and the promo code right there (open, with a typed RNC and code). */
     @Test fun s0_no_rnc_with_code_card() { RuntimeEnvironment.setQualifiers("+w1024dp-h1100dp"); val vm = vm(); vm.clock = { NOW }; vm.subClientFactory = null; rule.setContent { ListoTheme { SubscriptionScreen(vm) } }; settle()
-        rule.onNodeWithTag("sub_code_toggle").performClick(); settle(); rule.onRoot().captureRoboImage("$out/sub-0-sin-rnc-codigo.png") }
+        rule.onNodeWithTag("sub_code").assertExists(); rule.onNodeWithText("Escribe tu RNC para empezar.", useUnmergedTree = true).assertExists(); rule.onRoot().captureRoboImage("$out/sub-0-sin-rnc-codigo.png") }
 
     /** Mis facturas: the compact folder row on Suscripción, then the list (one row per paid charge). */
     private fun invJson(): String { val d = 30L * D; val t0 = NOW - 70 * D
