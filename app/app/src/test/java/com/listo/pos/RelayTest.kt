@@ -109,7 +109,7 @@ class RelayTest {
     /** Full stack: real Workers runtime (wrangler dev --local) + real RelayClient over WebSocket + fake supplier over HTTP. Skipped if the worker isn't installed. */
     private fun pid(p: Process): Long = p.javaClass.getDeclaredField("pid").apply { isAccessible = true }.getInt(p).toLong()
 
-    @Test(timeout = 120_000) fun e2e_supplier_relay_tablet() = runBlocking {
+    @Test(timeout = 120_000) fun e2e_relay_refuses_receiving() = runBlocking {
         val dir = listOf("/workspace/cajitard-relay/worker").map(::File).firstOrNull { File(it, "node_modules/.bin/wrangler").exists() }
         assumeTrue("cajitard-relay worker not installed", dir != null)
         val port = ServerSocket(0).use { it.localPort }; val base = "http://127.0.0.1:$port"
@@ -128,19 +128,9 @@ class RelayTest {
             val adm = mapOf("x-admin-secret" to "local-dev-only-secret", "content-type" to "application/json")
             assertEquals(200, req("POST", "/admin/tenant", MiniJson.obj("rnc" to myRnc, "name" to "Colmado"), adm).first)
             @Suppress("UNCHECKED_CAST") val code = (MiniJson.parse(req("POST", "/admin/pair-code", MiniJson.obj("rnc" to myRnc), adm).second) as Map<String, Any?>)["code"] as String
-            val p = RelayClient.pair(base, code, "Tableta prueba")
-            assertEquals("$base/t/$myRnc/testecf/fe/recepcion/api/ecf", p.urls["testecf"]!!.recepcion)
-
-            val (db, d) = docs(); val states = java.util.concurrent.CopyOnWriteArrayList<RelayClient.State>()
-            val job = launch(Dispatchers.IO) { RelayClient(base, p.token, d) { states += it }.loop() }
-            repeat(50) { if (RelayClient.State.ONLINE !in states) delay(100) }
-            assertTrue(states.toString(), RelayClient.State.ONLINE in states); delay(300)
-
-            val (st, arecf) = withContext(Dispatchers.IO) { req("POST", "/t/$myRnc/testecf/fe/recepcion/api/ecf", signed(ecf()), mapOf("content-type" to "application/xml")) }
-            assertEquals(arecf, 200, st)
-            val v = XmlSigVerifier.verify(arecf); assertTrue(v.reason, v.ok); assertEquals(TestCert.pair.second, v.cert)
-            assertEquals(1, ReceivedRepo(db).list().size)
-            job.cancelAndJoin()
+            val e = runCatching { RelayClient.pair(base, code, "Tableta prueba") }.exceptionOrNull()
+            assertEquals(410, (e as RelayClient.HttpError).code)   // receiving removed from the relay
+            assertEquals(410, withContext(Dispatchers.IO) { req("POST", "/t/$myRnc/testecf/fe/recepcion/api/ecf", signed(ecf()), mapOf("content-type" to "application/xml")) }.first)
         } finally {
             runCatching { ProcessBuilder("kill", "-TERM", "--", "-${pid(proc)}").start().waitFor() }; proc.destroy(); proc.waitFor(); state.deleteRecursively()
         }

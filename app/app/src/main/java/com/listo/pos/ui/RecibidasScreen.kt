@@ -48,8 +48,6 @@ fun RecibidasScreen(vm: AppVm) {
                 numbered(3, t("rcv_ofv_3"))
                 numbered(4, t("rcv_ofv_4"))
             }
-            Para(t("rcv_ofv_urls"), C.Muted)
-            Para(t("rcv_ofv_urls_change"), C.Muted)
         }
     }
 }
