@@ -17,6 +17,8 @@ FILE="CajitaRD-$NAME.apk"; SHA=$(sha256sum "$APK" | cut -d' ' -f1); SIZE=$(stat 
 [ "$SIZE" -lt 26214400 ] || { echo "APK > 25 MiB (límite gratis de Cloudflare)"; exit 1; }
 mkdir -p "$WORKER/public/app"; find "$WORKER/public/app" -name 'CajitaRD-*.apk' ! -name "$FILE" -delete
 cp "$APK" "$WORKER/public/app/$FILE"; cp "$APK" "$ROOT/$FILE"
+# Enlace fijo que nunca se vence (respaldo de la web): /app/CajitaRD-latest.apk -> APK actual
+printf '/app/CajitaRD-latest.apk /app/%s 302\n' "$FILE" > "$WORKER/public/_redirects"
 python3 - "$WORKER/public/app/latest.json" "$CODE" "$NAME" "$BASE/app/$FILE" "$SHA" "${MIN_SUPPORTED:-1}" "$SIZE" "$@" <<'P'
 import json,sys
 o,c,n,u,s,m,z,*notes=sys.argv[1:]
