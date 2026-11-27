@@ -103,7 +103,8 @@ class CatalogImportTest {
         rule.onRoot().captureRoboImage("$out/import-editar.png")
         // propina legal on: cart, cobro and cuadre
         v.home(); v.setTip(true); v.selectedCat = v.catalog.categories.first { it.name == "De la casa" }.id
-        v.addItem(v.catalog.items.first { it.name == "GP Honey" }); v.addItem(v.catalog.items.first { it.name == "Paloma Fizz" }); idle()
+        v.addItem(v.catalog.items.first { it.name == "GP Honey" }); v.addItem(v.catalog.items.first { it.name == "Paloma Fizz" })
+        v.cart.forEach { v.setLineTax(it.key, com.listo.pos.core.TaxClass.ITBIS_STANDARD) }; idle()
         assertEquals(3000L + 3500L, v.totals.tipMinor); assertEquals(35400L + 41300L + 6500L, v.totals.totalMinor)
         rule.onNodeWithText("10% Propina legal", useUnmergedTree = true).assertExists()
         rule.onRoot().captureRoboImage("$out/propina-carrito.png")
@@ -112,18 +113,18 @@ class CatalogImportTest {
         v.clearCart()
         // para llevar: this one sale goes without propina, the next one charges it again
         v.home(); v.selectedCat = v.catalog.categories.first { it.name == "De la casa" }.id
-        v.addItem(v.catalog.items.first { it.name == "GP Honey" }); idle()
+        v.addItem(v.catalog.items.first { it.name == "GP Honey" }); v.setLineTax(v.cart.single().key, com.listo.pos.core.TaxClass.ITBIS_STANDARD); idle()
         assertEquals(30000L, v.totals.taxableMinor); assertEquals(5400L, v.totals.itbisMinor); assertEquals(3000L, v.totals.tipMinor); assertEquals(38400L, v.totals.totalMinor)
         rule.onNodeWithText("Subtotal (sin ITBIS)", useUnmergedTree = true).assertExists(); rule.onNodeWithText("+RD$54.00", useUnmergedTree = true).assertExists()
         rule.onRoot().captureRoboImage("$out/precio-sin-itbis-1-trago.png")
-        // the two toggles at the end of the sale: ITBIS off → exento, propina off → no propina; the total changes right away
-        v.setItbis(false); idle()
+        // per-line Exento and propina off: the total changes right away
+        v.setLineTax(v.cart.single().key, com.listo.pos.core.TaxClass.ITBIS_EXEMPT); idle()
         assertEquals(0L, v.totals.itbisMinor); assertEquals(30000L, v.totals.exemptMinor); assertEquals(33000L, v.totals.totalMinor)
-        rule.onNodeWithText("18% ITBIS", useUnmergedTree = true).assertExists()
+        rule.onAllNodesWithText("Exento", useUnmergedTree = true).onFirst().assertExists()
         v.setTip(false); idle()
         assertEquals(30000L, v.totals.totalMinor)
         rule.onRoot().captureRoboImage("$out/toggles-itbis-propina-apagados.png")
-        v.setItbis(true); idle()
+        v.setLineTax(v.cart.single().key, com.listo.pos.core.TaxClass.ITBIS_STANDARD); idle()
         assertEquals(0L, v.totals.tipMinor); assertEquals(35400L, v.totals.totalMinor); assertEquals(5400L, v.totals.itbisMinor)
         rule.onRoot().captureRoboImage("$out/propina-para-llevar.png")
         val t2 = v.totals

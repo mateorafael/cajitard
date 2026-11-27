@@ -36,7 +36,7 @@ class SubLockTest {
         val vm = vm(); val g = vm.g!!
         val old = sale(g, "before-lock")                                                    // a sale made while paid
         lock(vm); assertTrue(vm.subGate().blocked)
-        vm.addItem(vm.catalog.items.first()); val total = vm.totals.totalMinor
+        vm.addItem(vm.catalog.items.first()); vm.cart.forEach { vm.setLineTax(it.key, TaxClass.ITBIS_STANDARD) }; val total = vm.totals.totalMinor
         vm.checkout(listOf(PaymentIn("CASH", total)), null, null); idle()
         assertEquals("NEW sale must be refused", 1L, g.db.scalarLong("SELECT COUNT(*) FROM sales"))
         assertEquals(Screen.Subscription, vm.screen)
@@ -53,12 +53,12 @@ class SubLockTest {
         vm.clock = { NOW + 100 }
         vm.subSnap = com.listo.pos.sub.SubStore.Snap(relayView("expired", true, NOW, NOW + 5 * 86_400_000L), NOW, NOW + 100, null)
         assertTrue(vm.subGate().warn); assertFalse(vm.subGate().blocked)
-        vm.addItem(vm.catalog.items.first()); vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), null, null); idle()
+        vm.addItem(vm.catalog.items.first()); vm.cart.forEach { vm.setLineTax(it.key, TaxClass.ITBIS_STANDARD) }; vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), null, null); idle()
         vm.clearCart()   // (WorkManager is not initialised under Robolectric, so the post-sale cart reset is done by hand)
         assertEquals(1L, g.db.scalarLong("SELECT COUNT(*) FROM sales"))                    // sells normally during the 5 red days
         lock(vm); vm.subSnap = vm.subSnap.copy(view = relayView("expired", false, NOW, NOW + 5 * 86_400_000L))   // ENFORCE=0 at the relay
         assertFalse(vm.subGate().blocked); assertFalse(vm.subGate().warn)
-        vm.addItem(vm.catalog.items.first()); vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), null, null); idle()
+        vm.addItem(vm.catalog.items.first()); vm.cart.forEach { vm.setLineTax(it.key, TaxClass.ITBIS_STANDARD) }; vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), null, null); idle()
         repeat(100) { if (g.db.scalarLong("SELECT COUNT(*) FROM sales") < 2L) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(20) } }
         assertEquals("gate=${vm.subGate()} cart=${vm.cart.size} screen=${vm.screen} toast=${vm.toast}", 2L, g.db.scalarLong("SELECT COUNT(*) FROM sales"))
     }

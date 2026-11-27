@@ -46,19 +46,21 @@ class QaR21ComposeTest {
         vm.subClientFactory = { com.listo.pos.sub.SubClient("https://relay.test", object : com.listo.pos.sub.SubProof { override fun token(rnc: String) = "$rnc.x"; override fun certDerB64(): String? = null; override fun sign(msg: ByteArray): ByteArray? = null }) { _, _, _, _ -> j } }
     }
 
-    @Test fun c01_cart_has_three_switches_and_16_and_18_exclude_each_other() {
+    @Test fun c01_cart_has_per_line_rates_and_global_propina() {
         val vm = vm(); vm.addItem(item(vm, "Café")); vm.addItem(item(vm, "Empanada"))
         rule.setContent { ListoTheme { PosScreen(vm) } }; settle()
-        rule.onNodeWithText("18% ITBIS", useUnmergedTree = true).assertExists()
-        rule.onNodeWithText("16% ITBIS (canasta básica)", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Elige 18%, 16% o Exento en cada producto", useUnmergedTree = true).assertExists()
+        rule.onAllNodesWithText("18%", useUnmergedTree = true).onFirst().assertExists()
+        rule.onAllNodesWithText("16%", useUnmergedTree = true).onFirst().assertExists()
+        rule.onAllNodesWithText("Exento", useUnmergedTree = true).onFirst().assertExists()
         rule.onNodeWithText("10% Propina legal", useUnmergedTree = true).assertExists()
-        val base = vm.totals.taxableMinor + vm.totals.exemptMinor
-        rule.onNodeWithText("16% ITBIS (canasta básica)", useUnmergedTree = true).performClick(); settle()
-        assertTrue(vm.itbis16On); assertFalse(vm.itbisOn)
+        assertFalse(vm.canCharge)
+        vm.cart.forEach { vm.setLineTax(it.key, com.listo.pos.core.TaxClass.ITBIS_REDUCED) }; settle()
+        val base = vm.totals.netBeforeItbisMinor
+        assertTrue(vm.canCharge)
         rule.onAllNodesWithText(com.listo.pos.core.Money.formatRd(base + com.listo.pos.core.Money.pct(base, 1600)), substring = true, useUnmergedTree = true).onFirst().assertExists()
         rule.onRoot().captureRoboImage("$out/cobro-3-interruptores-16.png")
-        rule.onNodeWithText("18% ITBIS", useUnmergedTree = true).performClick(); settle()
-        assertTrue(vm.itbisOn); assertFalse(vm.itbis16On)
+        vm.cart.forEach { vm.setLineTax(it.key, com.listo.pos.core.TaxClass.ITBIS_STANDARD) }; settle()
         rule.onRoot().captureRoboImage("$out/cobro-3-interruptores.png")
     }
     @Test fun c02_subscription_is_monthly_only() {
@@ -85,7 +87,7 @@ class QaR21ComposeTest {
         rule.onRoot().captureRoboImage("$out/suscripcion-paso2-rnc-dgii.png")
     }
     @Test fun c04_split_pay_starting_with_card() {
-        val vm = vm(); vm.addItem(item(vm, "Café"))    // RD$59.00
+        val vm = vm(); vm.addItem(item(vm, "Café")); vm.setLineTax(vm.cart.single().key, com.listo.pos.core.TaxClass.ITBIS_STANDARD)    // RD$59.00
         rule.setContent { ListoTheme { CheckoutScreen(vm) } }; settle()
         rule.onNodeWithContentDescription("Tarjeta").performClick(); settle()
         rule.onNode(hasClickAction() and hasText("Más opciones")).performScrollTo().performClick(); settle()

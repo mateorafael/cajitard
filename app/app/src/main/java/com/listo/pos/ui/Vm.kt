@@ -53,24 +53,17 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var tipWaived by mutableStateOf(false); private set
     fun waiveTip(waived: Boolean) { tipWaived = waived }
     private val tipBp get() = if (tipOn && !tipWaived) CartMath.TIP_BP else 0
-    /** "ITBIS 18%" toggle at the end of the sale (setting "itbis.enabled"; on unless turned off). Prices are always without ITBIS. */
-    var itbisOn by mutableStateOf(true); private set
-    /** The saved choice for new sales. While correcting a sale ("Editar") the switch follows that sale and is not saved. */
-    private var itbisSaved = true
-    /** "16% ITBIS (canasta básica)" toggle (setting "itbis16.enabled"). Never on together with 18%: turning one on turns the other off. Both off = exento. */
-    var itbis16On by mutableStateOf(false); private set
-    private var itbis16Saved = false
-    fun setItbis(on: Boolean) { itbisOn = on; if (on) itbis16On = false; saveItbis() }
-    fun setItbis16(on: Boolean) { itbis16On = on; if (on) itbisOn = false; saveItbis() }
-    private fun saveItbis() {
-        if (replacing != null) return   // correcting a sale: follow that sale, don't change the default
-        itbisSaved = itbisOn; itbis16Saved = itbis16On
-        val a = itbisOn; val b = itbis16On
-        io { settings.set("itbis.enabled", if (a) "1" else "0"); settings.set("itbis16.enabled", if (b) "1" else "0") }
+    /** Prices are always without ITBIS. The cashier picks 18% / 16% / Exento on each cart line. */
+    val totals by derivedStateOf { CartMath.totals(cart, globalDiscount, tipBp) }
+    val canCharge get() = CartMath.allLinesHaveTax(cart)
+    fun setLineTax(key: String, tc: TaxClass) {
+        val bp = when (tc) {
+            TaxClass.ITBIS_STANDARD -> rate(tc).takeIf { it > 0 } ?: 1800
+            TaxClass.ITBIS_REDUCED -> rate(tc).takeIf { it > 0 } ?: 1600
+            TaxClass.ITBIS_EXEMPT -> 0
+        }
+        cart = cart.map { if (it.key == key) it.copy(taxClass = tc, taxBp = bp, priceIncludesTax = false) else it }
     }
-    private fun saleLines() = CartMath.withToggles(cart, itbisOn, rate(TaxClass.ITBIS_STANDARD).takeIf { it > 0 } ?: 1800,
-        itbis16On, rate(TaxClass.ITBIS_REDUCED).takeIf { it > 0 } ?: 1600)
-    val totals by derivedStateOf { CartMath.totals(saleLines(), globalDiscount, tipBp) }
     fun setTip(on: Boolean) { tipOn = on; tipWaived = false; io { settings.set("tip.enabled", if (on) "1" else "0") } }
     var setup by mutableStateOf<SetupStatus?>(null); private set
     var toast by mutableStateOf<String?>(null)
@@ -325,12 +318,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun warmRates() = io { val r = TaxClass.entries.associateWith { fiscal.rateBp(it) }; withContext(Dispatchers.Main) { rates = r } }
 
     fun addItem(i: Item, qtyMilli: Long = 1000, picks: List<OptionPick> = emptyList()) {
-        val bp = rate(i.taxClass)
         val unit = i.priceMinor + picks.sumOf { it.deltaMinor }   // same basis as the item price (option deltas follow it)
         val desc = i.name + if (picks.isEmpty()) "" else " (" + picks.joinToString(", ") { it.name } + ")"
         val existing = cart.indexOfFirst { it.itemId == i.id && it.options == picks && it.discount == null && !i.isBulk }
         cart = if (existing >= 0) cart.toMutableList().also { it[existing] = it[existing].copy(qtyMilli = it[existing].qtyMilli + qtyMilli) }
-        else cart + CartLine(UuidV7.new(), i.id, desc, i.unit, qtyMilli, unit, i.taxClass, bp, picks, null, i.costMinor, isService = i.isService, priceIncludesTax = i.priceIncludesTax)
+        else cart + CartLine(UuidV7.new(), i.id, desc, i.unit, qtyMilli, unit, taxClass = null, taxBp = 0, options = picks, discount = null, unitCostMinor = i.costMinor, isService = i.isService, priceIncludesTax = false)
     }
     /** Units of [itemId] in the cart (for the tile badge). */
     fun countOf(itemId: String): Long = cart.filter { it.itemId == itemId }.sumOf { if (it.unit == "UND") it.qtyMilli / 1000 else 1L }
@@ -363,12 +355,12 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         reloadCatalog()
     }
 
-    fun addOpenAmount(amountMinor: Long, desc: String, tc: TaxClass) {
-        cart = cart + CartLine(UuidV7.new(), null, desc, "UND", 1000, amountMinor, tc, rate(tc), isOpenAmount = true) // typed amount is without ITBIS, like every price: the ITBIS switch adds 18% on top
+    fun addOpenAmount(amountMinor: Long, desc: String) {
+        cart = cart + CartLine(UuidV7.new(), null, desc, "UND", 1000, amountMinor, taxClass = null, taxBp = 0, isOpenAmount = true, priceIncludesTax = false)
     }
     fun setQty(key: String, qtyMilli: Long) { cart = if (qtyMilli <= 0) cart.filterNot { it.key == key } else cart.map { if (it.key == key) it.copy(qtyMilli = qtyMilli) else it } }
     fun setLineDiscount(key: String, d: Discount?) { cart = cart.map { if (it.key == key) it.copy(discount = d) else it } }
-    fun clearCart() { cart = emptyList(); globalDiscount = null; tipWaived = false; checkoutKey = UuidV7.new(); if (replacing == null) { itbisOn = itbisSaved; itbis16On = itbis16Saved } }
+    fun clearCart() { cart = emptyList(); globalDiscount = null; tipWaived = false; checkoutKey = UuidV7.new() }
 
     // ---------- correction window (hold before sending to the DGII) ----------
     /** Sale being corrected with "Editar": checkout replaces it. */
@@ -379,14 +371,9 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         if (!sales.correctable(saleId)) { withContext(Dispatchers.Main) { toast = t("hold_too_late") }; return@io }
         val s = sales.sale(saleId)!!; val q = invoices.detail(saleId)?.sale
         val rows = sales.lines(saleId); val lines = EditCart.fromLines(rows)
-        // Same rate as the sale being corrected: 16% if its taxed lines were canasta básica, 18% if standard, none if exento.
-        val taxed = rows.filter { (it.long("itbis_minor") ?: 0L) != 0L }
-        val was16 = taxed.isNotEmpty() && taxed.all { it.str("tax_class") == TaxClass.ITBIS_REDUCED.name }
         withContext(Dispatchers.Main) {
             clearCart(); cart = lines
             tipWaived = tipOn && (s.long("tip_minor") ?: 0L) == 0L   // keep the original sale's "para llevar" choice
-            val hadItbis = (s.long("itbis_minor") ?: 0L) != 0L   // same ITBIS choice as the sale being corrected (not saved as the default)
-            itbisOn = hadItbis && !was16; itbis16On = hadItbis && was16
             replacing = Replacing(saleId, q?.str("encf") ?: Money.formatRd((s.long("total_minor") ?: 0) + (s.long("tip_minor") ?: 0)), s.str("buyer_rnc"), s.str("buyer_name"))
             home()
         }
@@ -405,7 +392,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun checkout(payments: List<PaymentIn>, buyerRnc: String?, buyerName: String?) = io {
         if (subGate().blocked) { withContext(Dispatchers.Main) { toast = t("sub_blocked_title"); go(Screen.Subscription) }; return@io }   // only NEW sales are gated
-        val req = CheckoutRequest(checkoutKey, CartMath.totals(saleLines(), globalDiscount, tipBp), payments, buyerRnc, buyerName)
+        if (!canCharge) { withContext(Dispatchers.Main) { toast = t("tax_pick_hint") }; return@io }
+        val req = CheckoutRequest(checkoutKey, CartMath.totals(cart, globalDiscount, tipBp), payments, buyerRnc, buyerName)
         val old = replacing
         // The corrected sale replaces the old one (deleted, number voided, or credit note if it was already given), in ONE transaction.
         // If the old one reached the DGII while the cashier was editing, nothing is charged: it would be the same sale twice.
@@ -424,8 +412,6 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             val graph = withContext(Dispatchers.IO) { Graph.get(app) }   // DB open + migrations off the main thread
             lang = withContext(Dispatchers.IO) { graph.settings.get("ui.lang") } ?: "es"
             tipOn = withContext(Dispatchers.IO) { graph.settings.get("tip.enabled") } == "1"
-            itbis16On = withContext(Dispatchers.IO) { graph.settings.get("itbis16.enabled") } == "1"; itbis16Saved = itbis16On
-            itbisOn = !itbis16On && withContext(Dispatchers.IO) { graph.settings.get("itbis.enabled") } != "0"; itbisSaved = itbisOn
             g = graph
             reloadCatalog(); refreshSetup()
             importPending(app)

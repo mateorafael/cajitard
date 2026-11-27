@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -258,18 +259,22 @@ private fun CartPanel(vm: AppVm, modifier: Modifier, onEdit: (CartLine) -> Unit)
             // Sticky total + pay
             Column(Modifier.fillMaxWidth().background(C.Paper).padding(16.dp)) {
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(bottom = 12.dp))
-                // Prices are without ITBIS; the toggles add 18% or 16% ITBIS (never both) and 10% propina on top, right away.
+                // Prices are without ITBIS; each line has 18% / 16% / Exento, and 10% propina stays global.
                 if (tot.discountMinor > 0) Row { Text(t("discount"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ok); Text("-" + Money.formatRd(tot.discountMinor), fontSize = 17.sp, color = C.Ok, style = PriceStyle) }
-                Row { Text(t("cart_subtotal"), Modifier.weight(1f), fontSize = 17.sp, color = C.Muted); Text(Money.formatRd(tot.taxableMinor + tot.exemptMinor), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
-                ToggleLine(t("toggle_itbis"), vm.itbisOn, tot.itbisStdMinor) { vm.setItbis(it) }
-                ToggleLine(t("toggle_itbis16"), vm.itbis16On, tot.itbisRedMinor) { vm.setItbis16(it) }   // canasta básica; turning it on turns 18% off
+                Row { Text(t("cart_subtotal"), Modifier.weight(1f), fontSize = 17.sp, color = C.Muted); Text(Money.formatRd(tot.netBeforeItbisMinor), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
+                if (tot.itbisStdMinor > 0) Row { Text(t("cart_itbis_added"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ink); Text("+" + Money.formatRd(tot.itbisStdMinor), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
+                if (tot.itbisRedMinor > 0) Row { Text(t("cart_itbis16"), Modifier.weight(1f), fontSize = 17.sp, color = C.Ink); Text("+" + Money.formatRd(tot.itbisRedMinor), fontSize = 17.sp, color = C.Ink, style = PriceStyle) }
+                if (tot.exemptMinor > 0) Row { Text(t("tax_exempt"), Modifier.weight(1f), fontSize = 17.sp, color = C.Muted); Text(Money.formatRd(tot.exemptMinor), fontSize = 17.sp, color = C.Muted, style = PriceStyle) }
                 ToggleLine(t("toggle_tip"), vm.tipOn, tot.tipMinor) { vm.setTip(it) }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(t("total"), Modifier.weight(1f), fontSize = 19.sp, color = C.Muted)
                     Text(Money.formatRd(tot.totalMinor), style = PriceStyle, fontSize = 30.sp, color = C.Ink)
                 }
+                if (vm.cart.isNotEmpty() && !vm.canCharge) {
+                    Text(t("tax_pick_hint"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = C.Warn, modifier = Modifier.padding(top = 8.dp))
+                }
                 Spacer(Modifier.height(12.dp))
-                PayButton(t("charge") + " " + Money.formatRd(tot.totalMinor), vm.cart.isNotEmpty()) { vm.go(Screen.Checkout) }
+                PayButton(t("charge") + " " + Money.formatRd(tot.totalMinor), vm.canCharge) { vm.go(Screen.Checkout) }
             }
         }
     }
@@ -283,6 +288,28 @@ private fun ToggleLine(label: String, on: Boolean, amount: Long, onChange: (Bool
         Text(label, Modifier.weight(1f), fontSize = 17.sp, color = if (on) C.Ink else C.Muted, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
         Spacer(Modifier.width(8.dp))
         Text((if (on) "+" else "") + Money.formatRd(if (on) amount else 0), fontSize = 17.sp, color = if (on) C.Ink else C.Muted, style = PriceStyle)
+    }
+}
+
+@Composable
+private fun TaxRateRow(vm: AppVm, line: CartLine) {
+    val t = vm.t
+    Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TaxChip(t("tax_18"), line.taxClass == TaxClass.ITBIS_STANDARD, "tax_chip_18", Modifier.weight(1f)) { vm.setLineTax(line.key, TaxClass.ITBIS_STANDARD) }
+        TaxChip(t("tax_16"), line.taxClass == TaxClass.ITBIS_REDUCED, "tax_chip_16", Modifier.weight(1f)) { vm.setLineTax(line.key, TaxClass.ITBIS_REDUCED) }
+        TaxChip(t("tax_exempt"), line.taxClass == TaxClass.ITBIS_EXEMPT, "tax_chip_exento", Modifier.weight(1.15f)) { vm.setLineTax(line.key, TaxClass.ITBIS_EXEMPT) }
+    }
+}
+
+@Composable
+private fun TaxChip(label: String, selected: Boolean, tag: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(12.dp),
+        color = if (selected) C.Primary else C.Paper,
+        border = BorderStroke(1.5.dp, if (selected) C.Primary else C.Line),
+        modifier = modifier.height(40.dp).testTag(tag).semantics { contentDescription = label }) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (selected) Color.White else C.Ink, maxLines = 1)
+        }
     }
 }
 
@@ -308,25 +335,30 @@ private fun CartRow(vm: AppVm, lt: LineTotals, onEdit: (CartLine) -> Unit) {
         Row(Modifier.fillMaxSize().background(Color(0xFFFDECEA)).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
             Icon(Icons.Rounded.Delete, vm.t("remove"), tint = C.Danger, modifier = Modifier.size(32.dp)) }
     }, enableDismissFromStartToEnd = false) {
-        Row(Modifier.fillMaxWidth().background(C.Paper).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).clickable { onEdit(l) }) {
-                if (l.itemId == null) AddPictureTile(Modifier.fillMaxSize(), Icons.Rounded.Add) else ProductPicture(item, Modifier.fillMaxSize(), l.description)
+        val missing = l.taxClass == null
+        Column(Modifier.fillMaxWidth().background(if (missing) C.WarnBg else C.Paper).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).clickable { onEdit(l) }) {
+                    if (l.itemId == null) AddPictureTile(Modifier.fillMaxSize(), Icons.Rounded.Add) else ProductPicture(item, Modifier.fillMaxSize(), l.description)
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp).clickable { onEdit(l) }.semantics(mergeDescendants = true) {}) {
+                    Text(l.description, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(Money.formatRd(if (l.priceIncludesTax) lt.chargeMinor else lt.netMinor), style = PriceStyle, fontSize = 18.sp, color = C.Ink)
+                    if (lt.shownDiscountMinor > 0) Text("-" + Money.formatRd(lt.shownDiscountMinor), fontSize = 15.sp, color = C.Ok)
+                }
+                if (l.unit == "UND" && !l.isOpenAmount) {
+                    val q = l.qtyMilli / 1000
+                    RoundIcon(if (q <= 1) Icons.Rounded.DeleteOutline else Icons.Rounded.Remove, if (q <= 1) vm.t("remove") else "-1", visual = 52,
+                        tint = if (q <= 1) C.Danger else C.Ink) { vm.setQty(l.key, l.qtyMilli - 1000) }
+                    Text(q.toString(), style = PriceStyle, fontSize = 22.sp, color = C.Ink, modifier = Modifier.widthIn(min = 28.dp))
+                    RoundIcon(Icons.Rounded.Add, "+1", visual = 52, bg = C.PrimarySoft, tint = C.PrimaryDark) { vm.setQty(l.key, l.qtyMilli + 1000) }
+                } else {
+                    Text(Money.formatQty(l.qtyMilli) + if (l.unit != "UND") " " + l.unit.lowercase() else "", fontSize = 17.sp, color = C.Muted)
+                    RoundIcon(Icons.Rounded.DeleteOutline, vm.t("remove"), visual = 52, tint = C.Danger) { vm.setQty(l.key, 0) }
+                }
             }
-            Column(Modifier.weight(1f).padding(start = 12.dp).clickable { onEdit(l) }.semantics(mergeDescendants = true) {}) {
-                Text(l.description, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = C.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(Money.formatRd(if (l.priceIncludesTax) lt.chargeMinor else lt.netMinor), style = PriceStyle, fontSize = 18.sp, color = C.Ink)
-                if (lt.shownDiscountMinor > 0) Text("-" + Money.formatRd(lt.shownDiscountMinor), fontSize = 15.sp, color = C.Ok)
-            }
-            if (l.unit == "UND" && !l.isOpenAmount) {
-                val q = l.qtyMilli / 1000
-                RoundIcon(if (q <= 1) Icons.Rounded.DeleteOutline else Icons.Rounded.Remove, if (q <= 1) vm.t("remove") else "-1", visual = 52,
-                    tint = if (q <= 1) C.Danger else C.Ink) { vm.setQty(l.key, l.qtyMilli - 1000) }
-                Text(q.toString(), style = PriceStyle, fontSize = 22.sp, color = C.Ink, modifier = Modifier.widthIn(min = 28.dp))
-                RoundIcon(Icons.Rounded.Add, "+1", visual = 52, bg = C.PrimarySoft, tint = C.PrimaryDark) { vm.setQty(l.key, l.qtyMilli + 1000) }
-            } else {
-                Text(Money.formatQty(l.qtyMilli) + if (l.unit != "UND") " " + l.unit.lowercase() else "", fontSize = 17.sp, color = C.Muted)
-                RoundIcon(Icons.Rounded.DeleteOutline, vm.t("remove"), visual = 52, tint = C.Danger) { vm.setQty(l.key, 0) }
-            }
+            Spacer(Modifier.height(8.dp))
+            TaxRateRow(vm, l)
         }
     }
 }
@@ -394,7 +426,6 @@ private fun OpenAmountDialog(vm: AppVm, close: () -> Unit) {
     val t = vm.t
     var amt by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
-    val tc = TaxClass.ITBIS_STANDARD   // the sale-level ITBIS toggle decides the tax
     AlertDialog(onDismissRequest = close, containerColor = C.Paper, shape = RoundedCornerShape(28.dp), title = { Text(t("open_amount"), fontSize = 24.sp) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("RD$ " + amt.ifEmpty { "0" }, style = PriceStyle, fontSize = 40.sp, color = C.Ink)
@@ -403,7 +434,7 @@ private fun OpenAmountDialog(vm: AppVm, close: () -> Unit) {
             Keypad({ amt = keyInput(amt, it, 2) }, t("delete"))
         }
     }, confirmButton = { BubbleButton(t("add"), enabled = (Money.parseMinor(amt) ?: 0) > 0) {
-        vm.addOpenAmount(Money.parseMinor(amt)!!, desc.ifBlank { t("open_amount") }, tc); close() } },
+        vm.addOpenAmount(Money.parseMinor(amt)!!, desc.ifBlank { t("open_amount") }); close() } },
         dismissButton = { OutlineBubble(t("cancel"), onClick = close) })
 }
 

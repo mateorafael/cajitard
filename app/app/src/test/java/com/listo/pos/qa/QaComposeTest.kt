@@ -75,11 +75,14 @@ class QaComposeTest {
         rule.onNodeWithTag("sub_invoices_row").assertExists()
     }
 
-    @Test fun v19_cart_panel_switches_change_total_text_immediately() {
+    @Test fun v19_cart_line_tax_changes_total_text_immediately() {
         val vm = vm(); vm.addItem(item(vm, "Café"))
         rule.setContent { ListoTheme { PosScreen(vm) } }; idle(); rule.waitForIdle()
+        rule.onNodeWithText("Elige 18%, 16% o Exento en cada producto", useUnmergedTree = true).assertExists()
+        rule.onAllNodesWithText("RD$50.00", substring = true, useUnmergedTree = true).onFirst().assertExists()
+        rule.onAllNodesWithTag("tax_chip_18", useUnmergedTree = true).onFirst().performClick(); rule.waitForIdle()
         rule.onAllNodesWithText("RD$59.00", substring = true, useUnmergedTree = true).onFirst().assertExists()
-        rule.onNodeWithText("18% ITBIS", useUnmergedTree = true).performClick(); rule.waitForIdle()
+        rule.onAllNodesWithTag("tax_chip_exento", useUnmergedTree = true).onFirst().performClick(); rule.waitForIdle()
         rule.onAllNodesWithText("RD$50.00", substring = true, useUnmergedTree = true).onFirst().assertExists()
         rule.onNodeWithText("10% Propina legal", useUnmergedTree = true).performClick(); rule.waitForIdle()
         rule.onAllNodesWithText("RD$55.00", substring = true, useUnmergedTree = true).onFirst().assertExists()

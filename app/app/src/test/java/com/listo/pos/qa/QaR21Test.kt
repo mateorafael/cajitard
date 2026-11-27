@@ -31,26 +31,31 @@ class QaR21Test {
     }
     private fun item(vm: AppVm, n: String) = vm.catalog.items.first { it.name == n }
     private fun sales(vm: AppVm) = vm.g!!.db.scalarLong("SELECT COUNT(*) FROM sales WHERE kind='SALE'")
-    private fun pay(vm: AppVm) { val before = sales(vm); vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), null, null); until { sales(vm) > before }; idle(); vm.clearCart() }
+    private fun tax(vm: AppVm, tc: TaxClass = TaxClass.ITBIS_STANDARD) { vm.cart.forEach { vm.setLineTax(it.key, tc) } }
+    private fun pay(vm: AppVm) { if (vm.cart.any { it.taxClass == null }) tax(vm); val before = sales(vm); vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), null, null); until { sales(vm) > before }; idle(); vm.clearCart() }
     private fun lastId(vm: AppVm) = vm.g!!.sales.recent(1).single().str("id")!!
 
-    @Test fun r01_16_and_18_are_mutually_exclusive_and_both_off_is_exento() {
+    @Test fun r01_line_can_be_18_16_or_exempt() {
         val vm = vm(); vm.addItem(item(vm, "Café"))                 // RD$50 sin ITBIS
-        assertTrue(vm.itbisOn); assertFalse(vm.itbis16On); assertEquals(5900L, vm.totals.totalMinor)
-        vm.setItbis16(true); assertFalse("16% turns 18% off", vm.itbisOn); assertEquals(5800L, vm.totals.totalMinor)
+        assertNull(vm.cart.single().taxClass); assertFalse(vm.canCharge); assertEquals(5000L, vm.totals.totalMinor)
+        tax(vm, TaxClass.ITBIS_REDUCED); assertEquals(5800L, vm.totals.totalMinor)
         assertEquals(800L, vm.totals.itbisRedMinor); assertEquals(0L, vm.totals.itbisStdMinor)
-        vm.setItbis(true); assertFalse("18% turns 16% off", vm.itbis16On); assertEquals(5900L, vm.totals.totalMinor)
-        vm.setItbis(false); assertFalse(vm.itbis16On); assertEquals("both off = exento", 5000L, vm.totals.totalMinor); assertEquals(5000L, vm.totals.exemptMinor)
-        vm.setTip(true); vm.setItbis16(true); assertEquals("propina 10% sin ITBIS on top of 16%", 5000L + 800 + 500, vm.totals.totalMinor)
+        tax(vm, TaxClass.ITBIS_STANDARD); assertEquals(5900L, vm.totals.totalMinor)
+        tax(vm, TaxClass.ITBIS_EXEMPT); assertEquals(5000L, vm.totals.totalMinor); assertEquals(5000L, vm.totals.exemptMinor)
+        vm.setTip(true); tax(vm, TaxClass.ITBIS_REDUCED); assertEquals("propina 10% sin ITBIS on top of 16%", 5000L + 800 + 500, vm.totals.totalMinor)
     }
-    @Test fun r02_16_choice_is_remembered_after_restart() {
-        val vm = vm(); vm.setItbis16(true); idle()
-        val again = vm(fresh = false); assertTrue(again.itbis16On); assertFalse(again.itbisOn)
-        again.setItbis(true); idle()
-        val third = vm(fresh = false); assertTrue(third.itbisOn); assertFalse(third.itbis16On)
+    @Test fun r02_mixed_rates_in_one_cart() {
+        val vm = vm(); vm.addItem(item(vm, "Café")); vm.addItem(item(vm, "Pan"))
+        val cafe = vm.cart.first { it.description == "Café" }
+        val pan = vm.cart.first { it.description == "Pan" }
+        vm.setLineTax(cafe.key, TaxClass.ITBIS_STANDARD)
+        vm.setLineTax(pan.key, TaxClass.ITBIS_REDUCED)
+        assertEquals(Money.pct(cafe.unitPriceMinor, 1800), vm.totals.itbisStdMinor)
+        assertEquals(Money.pct(pan.unitPriceMinor, 1600), vm.totals.itbisRedMinor)
+        assertTrue(vm.canCharge)
     }
     @Test fun r03_16_sale_is_stored_reduced_and_receipt_says_itbis_16() {
-        val vm = vm(); vm.setItbis16(true); vm.addItem(item(vm, "Café")); vm.addItem(item(vm, "Pan")); pay(vm)
+        val vm = vm(); vm.addItem(item(vm, "Café")); vm.addItem(item(vm, "Pan")); tax(vm, TaxClass.ITBIS_REDUCED); pay(vm)
         val id = lastId(vm); val g = vm.g!!
         g.sales.lines(id).forEach { assertEquals("ITBIS_REDUCED", it.str("tax_class")); assertEquals(1600, it.int("tax_rate_bp")) }
         val s = g.sales.sale(id)!!; assertEquals(Money.pct(s.long("taxable_minor")!!, 1600), s.long("itbis_minor"))
@@ -64,26 +69,23 @@ class QaR21Test {
     }
     @Test fun r05_edit_keeps_the_original_16_then_restores_the_default() {
         val vm = vm(); vm.g!!.settings.set(SendHold.KEY, "30")
-        vm.setItbis16(true); vm.addItem(item(vm, "Café")); val before = vm.totals.totalMinor; pay(vm)
+        vm.addItem(item(vm, "Café")); tax(vm, TaxClass.ITBIS_REDUCED); val before = vm.totals.totalMinor; pay(vm)
         val id = lastId(vm)
-        vm.setItbis(true); idle()                                   // default is 18% again
         vm.editSale(id); until { vm.replacing != null }; idle()
-        assertTrue("editing keeps that sale's 16%", vm.itbis16On); assertFalse(vm.itbisOn); assertEquals(before, vm.totals.totalMinor)
-        assertEquals("the default did not change", "0", vm.g!!.settings.get("itbis16.enabled"))
-        pay(vm); assertTrue("back to 18% after the correction", vm.itbisOn); assertFalse(vm.itbis16On)
+        assertEquals("editing keeps that sale's 16%", TaxClass.ITBIS_REDUCED, vm.cart.single().taxClass); assertEquals(before, vm.totals.totalMinor)
+        pay(vm)
         val newId = lastId(vm); vm.g!!.sales.lines(newId).forEach { assertEquals("the corrected sale is still 16%", "ITBIS_REDUCED", it.str("tax_class")) }
     }
-    @Test fun r06_edit_of_an_18_sale_while_default_is_16_keeps_18() {
+    @Test fun r06_edit_of_an_18_sale_keeps_18_on_the_line() {
         val vm = vm(); vm.g!!.settings.set(SendHold.KEY, "30")
-        vm.addItem(item(vm, "Café")); pay(vm); val id = lastId(vm)
-        vm.setItbis16(true); idle()
+        vm.addItem(item(vm, "Café")); tax(vm, TaxClass.ITBIS_STANDARD); pay(vm); val id = lastId(vm)
         vm.editSale(id); until { vm.replacing != null }; idle()
-        assertTrue(vm.itbisOn); assertFalse(vm.itbis16On)
-        vm.cancelEdit(); assertTrue(vm.itbis16On); assertFalse(vm.itbisOn)
+        assertEquals(TaxClass.ITBIS_STANDARD, vm.cart.single().taxClass)
+        vm.cancelEdit(); assertTrue(vm.cart.isEmpty())
     }
     @Test fun r07_reports_and_cuadre_split_16_and_18() {
         val vm = vm(); vm.addItem(item(vm, "Café")); pay(vm)            // 50 + 9.00
-        vm.setItbis16(true); vm.addItem(item(vm, "Café")); pay(vm)       // 50 + 8.00
+        vm.addItem(item(vm, "Café")); tax(vm, TaxClass.ITBIS_REDUCED); pay(vm)       // 50 + 8.00
         val g = vm.g!!
         val st = g.reports.stats("x", "2000-01-01T00:00:00Z", "2100-01-01T00:00:00Z", "2000-01-01T00:00:00Z", "2000-01-01T00:00:00Z", Grain.MONTH)
         assertEquals(1700L, st.base.itbisMinor); assertEquals(5900L + 5800L, st.totalMinor)
@@ -119,7 +121,7 @@ class QaR21Test {
         assertNull(splitPart("CARD", null, null, 6400)); assertNull(splitPart("CARD", 0, null, 6400))
     }
     @Test fun r10_card_first_then_cash_is_stored_and_cash_drawer_only_gets_cash() {
-        val vm = vm(); vm.addItem(item(vm, "Café")); val tot = vm.totals.totalMinor   // 5900
+        val vm = vm(); vm.addItem(item(vm, "Café")); tax(vm); val tot = vm.totals.totalMinor   // 5900
         val card = splitPart("CARD", 2000, null, tot)!!
         val before = sales(vm)
         vm.checkout(listOf(PaymentIn("CARD", card, reference = "1234"), PaymentIn("CASH", tot - card, tenderedMinor = 5000)), null, null); until { sales(vm) > before }; idle()

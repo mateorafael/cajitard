@@ -37,19 +37,21 @@ class QaVmTest {
     private fun item(vm: AppVm, n: String) = vm.catalog.items.first { it.name == n }
     private fun sales(vm: AppVm) = vm.g!!.db.scalarLong("SELECT COUNT(*) FROM sales WHERE kind='SALE'")
     /** Checkout through the VM. (WorkManager is not initialised under Robolectric, so the post-sale cart reset is done by hand.) */
-    private fun pay(vm: AppVm, rnc: String? = null) { val before = sales(vm); vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), rnc, null); until { sales(vm) > before }; idle(); vm.clearCart() }
+    private fun tax(vm: AppVm, tc: TaxClass = TaxClass.ITBIS_STANDARD) { vm.cart.forEach { vm.setLineTax(it.key, tc) } }
+    private fun pay(vm: AppVm, rnc: String? = null) { if (vm.cart.any { it.taxClass == null }) tax(vm); val before = sales(vm); vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), rnc, null); until { sales(vm) > before }; idle(); vm.clearCart() }
     private fun view(state: String, periodEnd: Long?, grace: Long?) = SubView("131234567", "Colmado", state, periodEnd, grace, false, null, true, true, false, 5, 7, 100000, 1000000, "dop")
 
 
     // ---- F04 switches on the VM
-    @Test fun v01_itbis_switch_updates_total_at_once_and_is_remembered() {
-        val vm = vm(); vm.addItem(item(vm, "Café"))   // RD$50 sin ITBIS
-        assertEquals(5900L, vm.totals.totalMinor)
-        vm.setItbis(false); assertEquals(5000L, vm.totals.totalMinor)
+    @Test fun v01_line_tax_updates_total_at_once_and_blocks_until_chosen() {
+        val vm = vm(); vm.addItem(item(vm, "Café"))   // RD$50 sin ITBIS, sin tasa todavía
+        assertNull(vm.cart.single().taxClass); assertFalse(vm.canCharge); assertEquals(5000L, vm.totals.totalMinor)
+        tax(vm, TaxClass.ITBIS_STANDARD); assertTrue(vm.canCharge); assertEquals(5900L, vm.totals.totalMinor)
+        tax(vm, TaxClass.ITBIS_EXEMPT); assertEquals(5000L, vm.totals.totalMinor); assertEquals(5000L, vm.totals.exemptMinor)
         vm.setTip(true); assertEquals(5500L, vm.totals.totalMinor)
-        vm.setItbis(true); assertEquals(6400L, vm.totals.totalMinor)
-        vm.setItbis(false); idle()
-        val again = vm(fresh = false); assertFalse("ITBIS choice survives a restart", again.itbisOn); assertTrue(again.tipOn)
+        tax(vm, TaxClass.ITBIS_STANDARD); assertEquals(6400L, vm.totals.totalMinor)
+        vm.setTip(true); idle()
+        val again = vm(fresh = false); assertTrue("propina choice survives a restart", again.tipOn)
     }
     @Test fun v02_para_llevar_waives_tip_for_one_sale_only() {
         val vm = vm(); vm.setTip(true); vm.addItem(item(vm, "Café")); vm.waiveTip(true)
@@ -57,9 +59,10 @@ class QaVmTest {
         assertFalse(vm.tipWaived); vm.addItem(item(vm, "Café")); assertEquals(500L, vm.totals.tipMinor)
     }
     @Test fun v03_open_amount_gets_itbis_on_top_and_ignores_old_included_flag() {
-        val vm = vm(); vm.addOpenAmount(10000, "Otro monto", TaxClass.ITBIS_STANDARD)
-        assertEquals(11800L, vm.totals.totalMinor); assertFalse(vm.cart.single().priceIncludesTax)
-        vm.setItbis(false); assertEquals(10000L, vm.totals.totalMinor)
+        val vm = vm(); vm.addOpenAmount(10000, "Otro monto")
+        assertNull(vm.cart.single().taxClass); assertEquals(10000L, vm.totals.totalMinor); assertFalse(vm.cart.single().priceIncludesTax)
+        tax(vm, TaxClass.ITBIS_STANDARD); assertEquals(11800L, vm.totals.totalMinor)
+        tax(vm, TaxClass.ITBIS_EXEMPT); assertEquals(10000L, vm.totals.totalMinor)
     }
     @Test fun v04_same_product_merges_and_qty_zero_removes() {
         val vm = vm(); val c = item(vm, "Café"); vm.addItem(c); vm.addItem(c)
@@ -68,29 +71,27 @@ class QaVmTest {
         val rice = item(vm, "Arroz (lb)"); vm.addItem(rice, 1500); vm.addItem(rice, 500); assertEquals("bulk items never merge", 2, vm.cart.size)
     }
     @Test fun v05_line_discount_on_vm() {
-        val vm = vm(); vm.addItem(item(vm, "Café")); vm.setLineDiscount(vm.cart.single().key, Discount.Percent(1000))
+        val vm = vm(); vm.addItem(item(vm, "Café")); tax(vm); vm.setLineDiscount(vm.cart.single().key, Discount.Percent(1000))
         assertEquals(500L, vm.totals.shownDiscountMinor); assertEquals(Money.pct(4500, 1800) + 4500, vm.totals.totalMinor)
     }
 
     // ---- F13 Editar venta × switches
-    @Test fun v06_edit_sale_follows_that_sale_itbis_then_restores_the_default() {
-        // Bug found: after correcting a sale made WITHOUT ITBIS, the next sales stayed without ITBIS.
+    @Test fun v06_edit_sale_keeps_that_sale_line_tax() {
         val vm = vm(); vm.g!!.settings.set(SendHold.KEY, "30")
-        vm.setItbis(false); vm.addItem(item(vm, "Café")); pay(vm)
+        vm.addItem(item(vm, "Café")); tax(vm, TaxClass.ITBIS_EXEMPT); pay(vm)
         val id = vm.g!!.sales.recent(1).single().str("id")!!
-        vm.setItbis(true); idle()
         vm.editSale(id); until { vm.replacing != null }; idle()
-        assertFalse("editing follows the original sale", vm.itbisOn)
-        vm.setItbis(true); vm.setItbis(false); idle()
-        assertEquals("toggling while editing does not change the saved default", "1", vm.g!!.settings.get("itbis.enabled"))
-        vm.cancelEdit(); assertTrue("back to the saved default after No corregir", vm.itbisOn)
-        vm.editSale(id); until { vm.replacing != null }; idle(); assertFalse(vm.itbisOn)
-        pay(vm); assertNull(vm.replacing); assertTrue("back to the saved default after charging the correction", vm.itbisOn)
+        assertEquals("editing keeps the original line rate", TaxClass.ITBIS_EXEMPT, vm.cart.single().taxClass)
+        tax(vm, TaxClass.ITBIS_STANDARD); assertEquals(TaxClass.ITBIS_STANDARD, vm.cart.single().taxClass)
+        vm.cancelEdit(); assertTrue(vm.cart.isEmpty())
+        vm.editSale(id); until { vm.replacing != null }; idle()
+        assertEquals(TaxClass.ITBIS_EXEMPT, vm.cart.single().taxClass)
+        pay(vm); assertNull(vm.replacing); assertTrue(vm.cart.isEmpty())
         assertEquals("the corrected sale replaced the old one", 1L, vm.g!!.db.scalarLong("SELECT COUNT(*) FROM sales s WHERE kind='SALE' AND id NOT IN (SELECT original_sale_id FROM sales WHERE kind='VOID')"))
     }
     @Test fun v07_edit_keeps_total_to_the_centavo() {
         val vm = vm(); vm.g!!.settings.set(SendHold.KEY, "30")
-        vm.addItem(item(vm, "Café"), 3000); vm.globalDiscount = Discount.Percent(1000)
+        vm.addItem(item(vm, "Café"), 3000); tax(vm); vm.globalDiscount = Discount.Percent(1000)
         val before = vm.totals.totalMinor; pay(vm)
         val id = vm.g!!.sales.recent(1).single().str("id")!!
         vm.editSale(id); until { vm.replacing != null }; idle()
@@ -121,7 +122,7 @@ class QaVmTest {
         val b = vm.g!!.sales.recent(1).single().str("id")!!
         vm.clock = { NOW + 30 * D }; vm.subSnap = SubStore.Snap(view("expired", NOW, NOW + 5 * D), NOW + 29 * D, NOW + 30 * D, null)
         assertTrue(vm.subGate().blocked)
-        vm.addItem(item(vm, "Café")); vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), null, null); idle()
+        vm.addItem(item(vm, "Café")); tax(vm); vm.checkout(listOf(PaymentIn("CASH", vm.totals.totalMinor)), null, null); idle()
         assertEquals(2L, sales(vm)); assertEquals(Screen.Subscription, vm.screen)
         assertEquals(VoidResult.Deleted, vm.g!!.sales.voidInWindow(a, "void-a"))   // (VoidSale → same repo call; WorkManager absent under Robolectric)
         assertNotNull(vm.g!!.sales.refund(b, "CASH", "rf"))

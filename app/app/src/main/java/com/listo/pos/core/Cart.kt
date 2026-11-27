@@ -17,8 +17,8 @@ data class CartLine(
     val unit: String = "UND",
     val qtyMilli: Long,
     val unitPriceMinor: Long,      // incl. options; ITBIS-inclusive when [priceIncludesTax], else pre-ITBIS base
-    val taxClass: TaxClass,
-    val taxBp: Int,
+    val taxClass: TaxClass? = null, // null = cashier has not chosen 18% / 16% / Exento yet
+    val taxBp: Int = 0,
     val options: List<OptionPick> = emptyList(),
     val discount: Discount? = null,
     val unitCostMinor: Long? = null,
@@ -61,8 +61,10 @@ data class CartTotals(
 ) {
     val taxableMinor get() = taxableStdMinor + taxableRedMinor
     val itbisMinor get() = itbisStdMinor + itbisRedMinor
+    /** Pre-ITBIS net of every line, including ones that still have no rate chosen. */
+    val netBeforeItbisMinor get() = lines.sumOf { it.netMinor }
     /** Fiscal total of the goods/services (what sales.total_minor stores): base + ITBIS, without propina. */
-    val goodsTotalMinor get() = taxableMinor + exemptMinor + itbisMinor
+    val goodsTotalMinor get() = lines.sumOf { it.chargeMinor }
     /** What the customer pays: goods + propina legal. */
     val totalMinor get() = goodsTotalMinor + tipMinor
     /** Customer-facing discount (what the cashier typed / sees). */
@@ -87,11 +89,12 @@ object CartMath {
     const val TIP_BP = 1000
     fun tipOf(netBeforeItbisMinor: Long, tipBp: Int): Long = if (tipBp <= 0 || netBeforeItbisMinor <= 0) 0 else Money.pct(netBeforeItbisMinor, tipBp)
 
+    /** Apply a uniform rate to every line (tests / helpers). Live sales set tax per line instead. */
+    fun allLinesHaveTax(lines: List<CartLine>): Boolean = lines.isNotEmpty() && lines.all { it.taxClass != null }
+
     /**
-     * Sale-level toggles (replace the per-product tax): every price is taken as WITHOUT ITBIS and,
-     * when [itbisOn], 18% ([itbisBp]) is added on top; when [itbis16On] (canasta básica), 16% ([itbis16Bp], indicador 2);
-     * with both off every line goes exento (indicador 4). The two rates are mutually exclusive (18% wins if both are passed).
-     * Typed prices that were entered "with ITBIS" (old catalog setting) are no longer special.
+     * Apply one rate to every line: 18% ([itbisOn]), else 16% ([itbis16On], indicador 2), else exento (indicador 4).
+     * Prices are taken as WITHOUT ITBIS. 18% wins if both rate flags are on.
      */
     fun withToggles(lines: List<CartLine>, itbisOn: Boolean, itbisBp: Int, itbis16On: Boolean = false, itbis16Bp: Int = 1600): List<CartLine> = lines.map {
         when {
@@ -109,7 +112,7 @@ object CartMath {
         val globalDisc = discountOf(base, global)
         val alloc = allocate(globalDisc, afterLine)
         val lt = lines.mapIndexed { i, l ->
-            val rate = if (l.taxClass == TaxClass.ITBIS_EXEMPT) 0 else l.taxBp
+            val rate = if (l.taxClass == null || l.taxClass == TaxClass.ITBIS_EXEMPT) 0 else l.taxBp
             val after = afterLine[i] - alloc[i]
             if (l.priceIncludesTax) {
                 // Customer pays exactly `after`; split it once so base + ITBIS == after (never off by a cent).

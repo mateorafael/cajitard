@@ -212,7 +212,7 @@ class SalesRepo(private val db: Db, private val fiscal: FiscalRepo, private val 
             db.exec("""INSERT INTO sale_lines(id,sale_id,line_no,item_id,is_open_amount,description,unit,qty_milli,unit_price_minor,gross_minor,discount_minor,
                        tax_class,tax_rate_bp,itbis_minor,net_minor,unit_cost_minor) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 lineId, saleId, i + 1, l.itemId, l.isOpenAmount, l.description, l.unit, sign * l.qtyMilli, if (l.priceIncludesTax) Money.removeTax(l.unitPriceMinor, if (l.taxClass == TaxClass.ITBIS_EXEMPT) 0 else l.taxBp) else l.unitPriceMinor, sign * lt.grossMinor,
-                sign * lt.discountMinor, l.taxClass.name, l.taxBp, sign * lt.itbisMinor, sign * lt.netMinor, l.unitCostMinor)
+                sign * lt.discountMinor, checkNotNull(l.taxClass) { "each cart line needs 18%, 16% or Exento" }.name, l.taxBp, sign * lt.itbisMinor, sign * lt.netMinor, l.unitCostMinor)
             l.options.forEach { o -> db.exec("INSERT INTO sale_line_options(id,sale_line_id,option_id,name,price_delta_minor) VALUES(?,?,?,?,?)", UuidV7.new(), lineId, o.optionId, o.name, o.deltaMinor) }
             if (l.itemId != null && db.scalarLong("SELECT track_stock FROM items WHERE id=?", l.itemId) == 1L)
                 db.exec("INSERT INTO stock_movements(id,item_id,qty_milli,reason,unit_cost_minor,sale_line_id,created_at) VALUES(?,?,?,?,?,?,?)",

@@ -30,6 +30,8 @@ object ReceiptLoader {
         val sim = q?.str("track_id")?.startsWith("SIM-") == true   // old simulated documents keep saying SIMULADO; nothing new can be simulated
         val lines = g.sales.lines(saleId)
         val rate = lines.filter { (it.long("itbis_minor") ?: 0L) != 0L }.mapNotNull { it.int("tax_rate_bp") }.distinct().singleOrNull()
+        val i18 = lines.filter { it.str("tax_class") == "ITBIS_STANDARD" }.sumOf { it.long("itbis_minor") ?: 0L }
+        val i16 = lines.filter { it.str("tax_class") == "ITBIS_REDUCED" }.sumOf { it.long("itbis_minor") ?: 0L }
         return ReceiptData(
             b?.tradeName ?: b?.legalName ?: g.settings.get("biz.display") ?: "CajitaRD", b?.rnc, b?.address, b?.phone,
             s.str("kind")!!, s.int("ecf_type")!!, q?.str("encf"),
@@ -39,7 +41,7 @@ object ReceiptLoader {
             s.long("subtotal_minor")!!, s.long("discount_minor")!!, s.long("itbis_minor")!!, s.long("total_minor")!! + (s.long("tip_minor") ?: 0),
             pays.map { I18n.t(if (es) "es" else "en", it.str("method")!!) to it.long("amount_minor")!! }, pays.sumOf { it.long("change_minor") ?: 0 },
             q?.str("qr_url"), q?.str("security_code"), q?.str("signed_at"), if (sim) "SIMULATED" else q?.str("state"), q?.int("is_contingency") == 1,
-            g.settings.get("receipt.footer"), s.long("tip_minor") ?: 0, rate)
+            g.settings.get("receipt.footer"), s.long("tip_minor") ?: 0, rate, i18, i16)
     }
 
     fun logo(ctx: Context, paperMm: Int, lang: String? = null): Block.Raster? {

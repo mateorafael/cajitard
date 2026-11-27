@@ -127,7 +127,7 @@ data class InvDetail(val sale: Row, val lines: List<Row>, val history: List<Pair
 }
 
 /** "Editar": rebuilds a cart from a saved sale so the corrected sale charges the same per line (discounts are folded into the price).
- *  The price is the pre-ITBIS net: the sale-level ITBIS toggle adds the tax back on top. */
+ *  The price is the pre-ITBIS net; each line keeps the tax class it was sold with. */
 object EditCart {
     fun fromLines(lines: List<Row>): List<com.listo.pos.core.CartLine> = lines.map { l ->
         val qty = l.long("qty_milli")!!; val net = l.long("net_minor")!!
