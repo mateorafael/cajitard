@@ -22,7 +22,7 @@ cert_new = (st("A", "Abre el asistente DGII", "Arriba sale <b>Facturas DGII: fal
 a = body.index('<div class="st"><div class="hd"><div class="n">A</div>'); b = body.index('<div class="st"><div class="hd"><div class="n">C</div>'); b = body.index('</div>\n', body.index('</figure>', b)) + len('</div>\n')
 body = body[:a] + cert_new + body[b:]
 
-# --- Etapa 7: all 13 wizard steps ---
+# --- Etapa 7: all 12 wizard steps ---
 W = [("1", "Hola", "La bienvenida: <i>Vamos a conectar tu negocio con la DGII</i>.", "Toca <b>¡Vamos a empezar!</b>. Puedes seguir vendiendo mientras tanto.", "00-hola.png"),
  ("2", "El nombre de tu negocio", "<i>¿Cómo se llama tu negocio?</i>", "Escríbelo tal como sale en tu RNC.", "01-nombre.png"),
  ("3", "Tu RNC o cédula", "Un cuadro para el número.", "Escribe 9 números (RNC) u 11 (cédula). Si falta un número, la app te avisa.", "02-rnc.png"),
@@ -33,9 +33,8 @@ W = [("1", "Hola", "La bienvenida: <i>Vamos a conectar tu negocio con la DGII</i
  ("8", "La contraseña", "Un cuadro para la contraseña.", "Escríbela y toca <b>Seguir</b>.", "07-clave.png"),
  ("9", "Tus números de factura", "Tipos <b>E31</b> (crédito fiscal), <b>E32</b> (consumo), <b>E34</b> (nota de crédito).", "Copia lo que te dio la DGII: <b>Desde</b>, <b>Hasta</b> y la <b>Fecha de vencimiento</b>. Para E31 la fecha es obligatoria.", "08-numeros.png"),
  ("10", "¿Practicar o de verdad?", "<b>Pruebas</b>, <b>Certificación</b> y <b>Producción</b>.", "Empieza en <b>Pruebas</b>. Las direcciones de la DGII ya vienen puestas; no tienes que copiar nada.", "09-ambiente.png"),
- ("11", "Recibir facturas de tus suplidores", "El buzón para las facturas que te mandan.", "Sigue las instrucciones en pantalla. Puedes hacerlo después.", "10-recibir.png"),
- ("12", "Probemos la conexión", "Un botón para mandar un saludo a la DGII.", "Tócalo. Si sale bien, sigue.", "11-probar.png"),
- ("13", "¡Todo listo!", "El resumen de todo.", "Si algo falta, tócalo para completarlo.", "12-todo-listo.png")]
+ ("11", "Probemos la conexión", "Un botón para mandar un saludo a la DGII.", "Tócalo. Si sale bien, sigue.", "10-probar.png"),
+ ("12", "¡Todo listo!", "El resumen de todo.", "Si algo falta, tócalo para completarlo.", "11-todo-listo.png")]
 wiz = "".join(st(n, t, v, h, i) for n, t, v, h, i in W)
 a = body.index('<div class="st"><div class="hd"><div class="n">7.1</div>'); b = body.index('<div class="chk"><h4>✔ Lista de esta etapa: CajitaRD')
 body = body[:a] + wiz + body[b:]
@@ -95,7 +94,7 @@ p1 = '''
 <div class="step pb"><div class="num">8</div><h2>Opciones</h2></div>
 <img class="shot" src="v8/v8-menu.png">
 <ul class="check"><li><b>Editar productos</b>: cambia, ordena o borra productos y carpetas.</li><li><b>Cuadre de caja</b>: abrir, ver las ventas del día y cerrar.</li>
-<li><b>Facturas</b> y <b>Facturas recibidas</b>: las tuyas y las que te mandan tus suplidores.</li><li><b>Ventas</b> y <b>Reportes</b>: lo que has vendido.</li>
+<li><b>Facturas</b>: las que tú emites. <b>Facturas recibidas</b> te explica dónde ver en la Oficina Virtual las que te mandan tus suplidores (CajitaRD no las recibe).</li><li><b>Ventas</b> y <b>Reportes</b>: lo que has vendido.</li>
 <li><b>Impresora</b>, <b>DGII</b> (el asistente de la Parte 2) y <b>Ajustes</b>.</li><li><b>Ayuda con configuración</b>: esta misma guía, dentro de la app y sin internet.</li></ul>
 <div class="step pb"><div class="num">9</div><h2>Ver tus facturas</h2></div>
 <ol><li><b>Opciones → Facturas</b>. Escoge las fechas y, si quieres, el estado: <span class="btn g">Aceptada</span> <span class="btn" style="background:#9A5B00">Pendiente</span> <span class="btn" style="background:#B42318">Rechazada</span>.</li>
@@ -104,6 +103,17 @@ p1 = '''
 <img class="shot" src="v8/4-facturas.png" style="width:88%;display:block;margin:6px auto">
 <div class="tip"><b>¿Una rechazada?</b> No se reenvía igual: confirma con la DGII o tu contador qué hacer.</div>
 <div class="tip"><b>¿Sin internet?</b> Sigue vendiendo. Las facturas se guardan y se mandan solas cuando vuelva (la DGII da hasta 72 horas). El recibo dice que se emitió en contingencia.</div>
+<div class="step pb"><div class="num">10</div><h2>Las facturas que te mandan tus suplidores</h2></div>
+<p>CajitaRD no recibe las facturas electrónicas que te mandan tus suplidores. Las ves en la Oficina Virtual de la DGII, donde la DGII las guarda de todos modos.</p>
+<ol>
+<li>Entra a la Oficina Virtual en <b>dgii.gov.do/ofv</b> con tu usuario (RNC o cédula), tu clave y el código de transacción.</li>
+<li>Abre el menú <b>Facturación Electrónica</b>. Ese menú aparece cuando ya eres emisor electrónico.</li>
+<li>Toca <b>Consulta e-NCF Recibidos</b>.</li>
+<li>Escribe el RNC del suplidor que te facturó y el rango de fechas (Desde–Hasta). También puedes filtrar por tipo de e-NCF y por aprobación comercial.</li>
+</ol>
+<p>En la app, <b>Opciones → Facturas recibidas</b> te muestra esta misma explicación.</p>
+<img class="shot" src="v8/recibidas-ofv.png">
+<div class="tip"><b>Direcciones (URL) de recepción.</b> CajitaRD no da las direcciones de internet para recibir facturas ni para la aprobación comercial. Si la DGII te las pide para ser emisor electrónico, <b>no uses direcciones de CajitaRD</b>. Pregúntale a tu contador, o usa el Facturador Gratuito de la DGII u otro proveedor, para esa parte. Si ya habías pegado direcciones de CajitaRD, cámbialas en la Oficina Virtual: <b>Facturación Electrónica → Mantenimiento Directorio FE</b>.</div>
 <h1 class="sec pb" data-toc="Parte 2 · Facturación electrónica DGII">Parte 2 · Facturación electrónica DGII, paso a paso</h1>
 <p class="lead">Cómo hacerte emisor electrónico tú mismo, directo con la DGII, y dejar tu caja lista.</p>
 '''

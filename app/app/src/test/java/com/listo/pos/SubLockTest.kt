@@ -5,9 +5,6 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.listo.pos.core.*
 import com.listo.pos.data.*
-import com.listo.pos.relay.IncomingDocs
-import com.listo.pos.relay.ReceivedRepo
-import com.listo.pos.ecf.RsaXmlDsigSigner
 import com.listo.pos.sub.SubView
 import com.listo.pos.ui.*
 import org.junit.Assert.*
@@ -50,15 +47,6 @@ class SubLockTest {
         assertNotNull(g.analytics.months().firstOrNull())
         // cuadre de caja
         val closed = g.cash.close(0, null); assertNotNull(closed)
-        // reception of supplier e-CF (ARECF signed and stored)
-        val supplier = Certs.supplier
-        val rnc = "131234567"
-        val ecf = "<ECF><Encabezado><Version>1.0</Version><IdDoc><TipoeCF>31</TipoeCF><eNCF>E310000000001</eNCF></IdDoc><Emisor><RNCEmisor>101000001</RNCEmisor>" +
-            "<RazonSocialEmisor>Proveedor SRL</RazonSocialEmisor><FechaEmision>01-10-2026</FechaEmision></Emisor><Comprador><RNCComprador>$rnc</RNCComprador></Comprador>" +
-            "<Totales><MontoTotal>118.00</MontoTotal><TotalITBIS>18.00</TotalITBIS></Totales></Encabezado></ECF>"
-        val signed = RsaXmlDsigSigner({ supplier.first }, { supplier.second }).sign(ecf, "ECF").xml
-        val docs = IncomingDocs(g.db, ReceivedRepo(g.db), { rnc }, { RsaXmlDsigSigner({ TestCert.pair.first }, { TestCert.pair.second }) })
-        val ack = docs.onEcf("testecf", signed); assertTrue(ack.arecf.contains("ARECF")); assertEquals(1, ReceivedRepo(g.db).list().size)
     }
     @Test fun the_grace_period_does_not_block_and_enforcement_off_never_blocks() {
         val vm = vm(); val g = vm.g!!

@@ -14,7 +14,6 @@ import com.listo.pos.security.CertStore
 import com.listo.pos.sub.SubStore
 import com.listo.pos.sub.SubView
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,7 +24,7 @@ sealed interface Screen {
     object Wizard : Screen; object Help : Screen; object Guide : Screen; object Updates : Screen; object Backup : Screen
     object Cash : Screen; object Stock : Screen; object Analytics : Screen; object Queue : Screen; object Sales : Screen
     object Facturas : Screen; data class FacturaDetail(val saleId: String) : Screen
-    object Recibidas : Screen; data class RecibidaDetail(val id: String) : Screen
+    object Recibidas : Screen
     object Subscription : Screen; object SubInvoices : Screen; object SubWizard : Screen
 }
 
@@ -79,22 +78,12 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var checkoutKey: String = UuidV7.new(); private set
 
 
-    // ---------- CajitaRD Relay: connected only while the app is on screen ----------
+    // Receiving via the relay is disabled: supplier e-CF are viewed in the DGII Oficina Virtual.
+    // Existing relay.token (if any) is still used only as optional proof of RNC for Suscripción.
     var relayState by mutableStateOf<RelayClient.State?>(null)
-    private var relayJob: Job? = null
-    private var wantRelay = true
-    fun relayStart() {
-        wantRelay = true
-        val gr = g ?: return
-        if (relayJob?.isActive == true) return
-        relayJob = viewModelScope.launch {
-            val (url, tok) = withContext(dbx) { gr.settings.get("relay.url") to gr.settings.get("relay.token")?.let { runCatching { CertStore.decrypt(it) }.getOrNull() } }
-            if (url == null || tok == null) { relayState = null; return@launch }
-            RelayClient(url, tok, gr.incoming, onState = { st -> viewModelScope.launch { relayState = st } }).loop()
-        }
-    }
-    fun relayStop() { wantRelay = false; relayJob?.cancel(); relayJob = null }
-    fun relayRestart() { relayJob?.cancel(); relayJob = null; relayStart() }
+    fun relayStart() { relayState = null }
+    fun relayStop() {}
+    fun relayRestart() {}
 
 
     // ---------- Suscripción (license per RNC at the relay; see sub/SubCore.kt for the only locking rules) ----------
@@ -444,7 +433,6 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             launch { while (true) { subTick = clock(); kotlinx.coroutines.delay(60_000) } }
             io { cash.currentOrOpen() }        // the cash session is automatic and invisible (fondo 0 unless set later)
             runCatching { EcfWorker.schedule(app) }
-            if (wantRelay) relayStart()
         }
     }
 }

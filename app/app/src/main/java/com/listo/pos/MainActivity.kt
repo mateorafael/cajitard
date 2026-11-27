@@ -60,7 +60,6 @@ class MainActivity : ComponentActivity() {
                             Screen.Facturas -> FacturasScreen(vm)
                             is Screen.FacturaDetail -> FacturaDetailScreen(vm, s.saleId)
                             Screen.Recibidas -> RecibidasScreen(vm)
-                            is Screen.RecibidaDetail -> RecibidaDetailScreen(vm, s.id)
                             Screen.Queue -> QueueScreen(vm)
                             Screen.Sales -> SalesScreen(vm)
                             Screen.Subscription -> SubscriptionScreen(vm)

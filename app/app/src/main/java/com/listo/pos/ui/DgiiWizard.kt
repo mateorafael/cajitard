@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
@@ -35,7 +34,6 @@ import com.listo.pos.data.*
 import com.listo.pos.ecf.DgiiConfig
 import com.listo.pos.ecf.DgiiEndpoints
 import com.listo.pos.ecf.TestResult
-import com.listo.pos.relay.RelayClient
 import com.listo.pos.security.CertStore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,7 +53,6 @@ enum class WizStep(val key: String, val icons: List<ImageVector>, val tint: Colo
     CLAVE("clave", listOf(Icons.Rounded.Key, Icons.Rounded.Lock), Color(0xFF7C3AED)),
     NUMEROS("numeros", listOf(Icons.Rounded.MenuBook, Icons.Rounded.Numbers), Color(0xFFBE185D)),
     AMBIENTE("ambiente", listOf(Icons.Rounded.SportsSoccer, Icons.Rounded.EmojiEvents), Color(0xFF15803D)),
-    RECIBIR("recibir", listOf(Icons.Rounded.Inbox, Icons.Rounded.Link), Color(0xFF0B524C)),
     PRUEBA("prueba", listOf(Icons.Rounded.WifiTethering, Icons.Rounded.CheckCircle), Color(0xFF15803D)),
     LISTO("listo", listOf(Icons.Rounded.Celebration, Icons.Rounded.TaskAlt), Color(0xFF15803D));
 }
@@ -96,7 +93,6 @@ fun DgiiWizardScreen(vm: AppVm, startStep: Int = 0) {
         WizStep.ARCHIVO, WizStep.CLAVE -> s?.certificate == true || s?.mode == "PROVIDER"
         WizStep.NUMEROS -> s?.ranges == true
         WizStep.AMBIENTE -> s?.environment == true
-        WizStep.RECIBIR -> vm.relayState != null || st in w.seen
         WizStep.PRUEBA -> s?.tested == true
         WizStep.LISTO -> s?.complete == true
     }
@@ -128,7 +124,6 @@ fun DgiiWizardScreen(vm: AppVm, startStep: Int = 0) {
                 WizStep.CLAVE -> StepClave(vm, w, ::next)
                 WizStep.NUMEROS -> StepNumeros(vm, ::next)
                 WizStep.AMBIENTE -> StepAmbiente(vm, w, ::next)
-                WizStep.RECIBIR -> StepRecibir(vm, ::next)
                 WizStep.PRUEBA -> StepPrueba(vm, ::next)
                 WizStep.LISTO -> StepListo(vm, steps.dropLast(1).map { it to done(it) }) { idx -> i = idx }
             }
@@ -381,16 +376,6 @@ private fun saveBiz(vm: AppVm, w: WizState) {
         }
         vm.refreshSetup(); next()
     }
-}
-
-@Composable private fun StepRecibir(vm: AppVm, next: () -> Unit) {
-    RelayStep(vm)
-    CardBox(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text(vm.t("wz_paste_title"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-        (1..4).forEach { Para("$it. " + vm.t("wz_paste_$it")) }
-        Para(vm.t("wz_paste_note"), C.Muted)
-    }
-    NextButton(vm, label = vm.t(if (vm.relayState != null) "wz_next" else "wz_skip"), onClick = next)
 }
 
 @Composable private fun StepPrueba(vm: AppVm, next: () -> Unit) {

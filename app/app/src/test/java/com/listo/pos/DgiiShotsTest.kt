@@ -55,7 +55,6 @@ class DgiiShotsTest {
     @Test fun s07() = shot("07-clave", 7, ::biz)
     @Test fun s08() = shot("08-numeros", 8, ::biz)
     @Test fun s09() = shot("09-ambiente", 9, ::biz)
-    @Test fun s10() = shot("10-recibir", 10, ::biz)
     /** A DGII that answers (the guide shows a successful test, like a real configured install). */
     private val okDgii = object : com.listo.pos.ecf.FiscalTransport {
         override val label = "DGII directo"
@@ -64,7 +63,15 @@ class DgiiShotsTest {
         override fun testConnection() = com.listo.pos.ecf.TestResult(true, listOf("reach_dgii" to true, "auth" to true), "HTTP=200")
     }
     @org.junit.After fun noFakeDgii() { Graph.transportForTests = null }
-    @Test fun s11() { Graph.transportForTests = okDgii
-        shot("11-probar", 11, { biz(it); it.settings.set("dgii.mode", "DIRECT") }) { rule.onNodeWithText("📡 Probar conexión").performClick(); Thread.sleep(300) } }
-    @Test fun s12() = shot("12-todo-listo", 12, ::biz)
+    @Test fun s10() { Graph.transportForTests = okDgii
+        shot("10-probar", 10, { biz(it); it.settings.set("dgii.mode", "DIRECT") }) { rule.onNodeWithText("📡 Probar conexión").performClick(); Thread.sleep(300) } }
+    @Test fun s11() = shot("11-todo-listo", 11, ::biz)
+    @Test fun recibidas_ofv() {
+        val v = vm(::biz)
+        rule.setContent { ListoTheme { RecibidasScreen(v) } }
+        idle()
+        rule.onNodeWithText("Consulta e-NCF Recibidos", substring = true, useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("dgii.gov.do/ofv", substring = true, useUnmergedTree = true).assertExists()
+        rule.onRoot().captureRoboImage("$out/recibidas-ofv.png")
+    }
 }
