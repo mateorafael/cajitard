@@ -102,7 +102,7 @@ class UpdateFlowTest {
 
     @Test fun menu_has_updates_and_backup() {
         val v = vm(); v.go(Screen.Menu); rule.setContent { Router(v) }; idle()
-        rule.onNodeWithText("Buscar actualizaciones").assertExists(); rule.onNodeWithText("Respaldo").assertExists()
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Buscar actualizaciones")); rule.onNodeWithText("Buscar actualizaciones").assertExists(); rule.onNodeWithText("Respaldo").assertExists()
         rule.onRoot().captureRoboImage("$out/v9-menu.png")
         rule.onNodeWithText("Respaldo").performClick(); idle(); assertEquals(Screen.Backup, v.screen)
         rule.onNodeWithText("Guardar respaldo").assertExists(); rule.onNodeWithText("Recuperar respaldo").assertExists()

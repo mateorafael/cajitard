@@ -31,10 +31,14 @@ data class DgiiConfig(
 }
 
 /** Wizard checklist. Each step is independent so the owner sees exactly what is missing. */
-data class SetupStatus(val business: Boolean, val certificate: Boolean, val ranges: Boolean, val environment: Boolean, val tested: Boolean, val mode: String) {
+data class SetupStatus(val business: Boolean, val certificate: Boolean, val ranges: Boolean, val environment: Boolean, val tested: Boolean, val mode: String,
+                       /** Cloudflare e-CF inbox installed and its outside self-test is green (DGII: every issuer must also receive). */
+                       val receiving: Boolean = false,
+                       /** The owner confirmed the inbox URLs are registered at the DGII (Directorio FE / postulación). */
+                       val directory: Boolean = false) {
     val complete get() = when (mode) {
         "PROVIDER" -> business && ranges && environment && tested
-        "DIRECT" -> business && certificate && ranges && environment && tested
+        "DIRECT" -> business && certificate && ranges && environment && receiving && directory && tested
         "DEMO" -> business && ranges
         else -> false
     }
@@ -64,7 +68,9 @@ class EcfProcessor(
             certificate = hasCertificate(),
             ranges = seq.hasUsable(env, 32) || seq.hasUsable(env, 31),
             environment = settings.get("dgii.env.confirmed") == "1" && (c.mode != "DIRECT" || c.endpoints.recepcion.isNotBlank()) && (c.mode != "PROVIDER" || c.providerUrl.isNotBlank()),
-            tested = c.connectionTestedOk, mode = c.mode)
+            tested = c.connectionTestedOk, mode = c.mode,
+            receiving = settings.get("cf.tested") == "1" && settings.get("cf.url") != null,
+            directory = settings.get("dgii.dir.confirmed") == "1")
     }
 
     fun transport(c: DgiiConfig = config()): FiscalTransport? = testTransport ?: when (c.mode) {

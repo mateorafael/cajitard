@@ -24,7 +24,8 @@ sealed interface Screen {
     object Wizard : Screen; object Help : Screen; object Guide : Screen; object Updates : Screen; object Backup : Screen
     object Cash : Screen; object Stock : Screen; object Analytics : Screen; object Queue : Screen; object Sales : Screen
     object Facturas : Screen; data class FacturaDetail(val saleId: String) : Screen
-    object Recibidas : Screen
+    object Recibidas : Screen; data class RecibidaDetail(val id: String) : Screen
+    object Cloudflare : Screen; data class WizardAt(val step: Int) : Screen
     object Subscription : Screen; object SubInvoices : Screen; object SubWizard : Screen
 }
 
@@ -71,12 +72,32 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var checkoutKey: String = UuidV7.new(); private set
 
 
-    // Receiving via the relay is disabled: supplier e-CF are viewed in the DGII Oficina Virtual.
+    // CajitaRD Relay receiving stays OFF (Rafael's relay answers 410). Receiving now lives in the business's OWN Cloudflare (Screen.Cloudflare).
     // Existing relay.token (if any) is still used only as optional proof of RNC for Suscripción.
     var relayState by mutableStateOf<RelayClient.State?>(null)
     fun relayStart() { relayState = null }
     fun relayStop() {}
     fun relayRestart() {}
+
+    // ---------- Cloudflare e-CF inbox of the business (health + pull while the app is open; nothing on CajitaRD's servers) ----------
+    var cfView by mutableStateOf<com.listo.pos.cf.CfNode.View?>(null); private set
+    /** Bumped when new received e-CF were saved, so "Facturas recibidas" reloads. */
+    var receivedTick by mutableIntStateOf(0); private set
+    var cfSyncing by mutableStateOf(false); private set
+    fun cfRefresh() = io { val v = cf.view(); withContext(Dispatchers.Main) { cfView = v } }
+    fun cfSync() = viewModelScope.launch {
+        val gr = g ?: return@launch
+        if (cfSyncing) return@launch
+        cfSyncing = true
+        val n = withContext(Dispatchers.IO) {
+            val v = gr.cf.view()
+            if (!v.installed || v.base == null) return@withContext 0
+            val up = gr.cf.health()
+            if (up && v.tested) runCatching { gr.cf.pullInbox() }.getOrDefault(0) else 0
+        }
+        cfView = withContext(dbx) { gr.cf.view() }; cfSyncing = false
+        if (n > 0) { receivedTick++; toast = t("rcv_new").format(n) }
+    }
 
 
     // ---------- Suscripción (license per RNC at the relay; see sub/SubCore.kt for the only locking rules) ----------
@@ -310,7 +331,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun renameFolder(c: Category, name: String, art: String?) { io { catalog.upsertCategory(c.copy(name = name.trim(), art = art)) }; reloadCatalog() }
     /** Deletes the folder only; its products move to the top level (nothing is lost). */
     fun deleteFolder(id: String) { if (selectedCat == id) selectedCat = null; io { catalog.removeCategory(id) }; reloadCatalog() }
-    fun refreshSetup() = io { val s = ecf.setupStatus(); withContext(Dispatchers.Main) { setup = s } }
+    fun refreshSetup() = io { val s = ecf.setupStatus(); val c = cf.view(); withContext(Dispatchers.Main) { setup = s; cfView = c } }
 
     // ---------- cart (pure Kotlin math; no DB on the hot path) ----------
     private var rates: Map<TaxClass, Int> = emptyMap()
@@ -417,6 +438,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             importPending(app)
             subLoad()
             launch { while (true) { subTick = clock(); kotlinx.coroutines.delay(60_000) } }
+            launch { while (true) { cfSync(); kotlinx.coroutines.delay(10 * 60_000) } }   // health check + pull every 10 min while open
             io { cash.currentOrOpen() }        // the cash session is automatic and invisible (fondo 0 unless set later)
             runCatching { EcfWorker.schedule(app) }
         }

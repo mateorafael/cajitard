@@ -45,7 +45,7 @@ fun MenuScreen(vm: AppVm) {
         Triple(t("received_invoices"), Icons.Rounded.MoveToInbox, Screen.Recibidas),
         Triple(t("sales_history"), Icons.Rounded.History, Screen.Sales),
         Triple(t("analytics"), Icons.Rounded.Insights, Screen.Analytics), Triple(t("printer"), Icons.Rounded.Print, Screen.Printer),
-        Triple(t("dgii_wizard"), Icons.Rounded.VerifiedUser, Screen.Wizard), Triple(t("sub_title"), Icons.Rounded.WorkspacePremium, Screen.Subscription), Triple(t("settings"), Icons.Rounded.Settings, Screen.Settings),
+        Triple(t("dgii_wizard"), Icons.Rounded.VerifiedUser, Screen.Wizard), Triple(t("cf_title"), Icons.Rounded.Cloud, Screen.Cloudflare), Triple(t("sub_title"), Icons.Rounded.WorkspacePremium, Screen.Subscription), Triple(t("settings"), Icons.Rounded.Settings, Screen.Settings),
         Triple(t("backup_title"), Icons.Rounded.Backup, Screen.Backup), Triple(t("upd_menu"), Icons.Rounded.SystemUpdate, Screen.Updates),
         Triple(t("guide_title"), Icons.AutoMirrored.Rounded.MenuBook, Screen.Guide))
     val extra = listOf(t("stock") to Screen.Stock, t("ecf_queue") to Screen.Queue, t("taxes") to Screen.Taxes, t("help") to Screen.Help)
@@ -56,7 +56,10 @@ fun MenuScreen(vm: AppVm) {
             items(main.size, key = { it }) { i -> val (l, ic, s) = main[i]
                 val gate = vm.subGate(); val subWarn = s == Screen.Subscription && (gate.warn || gate.blocked)
                 val warn = s == Screen.Wizard && vm.setup?.complete != true
-                MenuTile(l, ic, if (subWarn) C.Danger else if (warn) C.Accent else C.Cats(i), if (subWarn) t("sub_badge") else if (warn) t("pending_short") else null) { if (s == Screen.Pos) vm.home() else vm.go(s) } }
+                val cfDown = s == Screen.Cloudflare && vm.cfView?.down == true
+                val cfWarn = s == Screen.Cloudflare && vm.cfView?.green != true
+                MenuTile(l, ic, if (subWarn || cfDown) C.Danger else if (warn || cfWarn) C.Accent else C.Cats(i),
+                    if (subWarn) t("sub_badge") else if (cfDown) t("cf_badge_down") else if (warn || cfWarn) t("pending_short") else null) { if (s == Screen.Pos) vm.home() else vm.go(s) } }
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     extra.forEach { (l, s) -> OutlineBubble(l) { vm.go(s) } } }

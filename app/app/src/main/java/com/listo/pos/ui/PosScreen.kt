@@ -95,7 +95,8 @@ private fun TopBar(vm: AppVm) {
         Row(Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.semantics { contentDescription = "CajitaRD" }) { Logo(52) }
             Spacer(Modifier.weight(1f))
-            if (vm.setup?.complete == false) { Banner(t("banner_pending"), t("configure")) { vm.go(Screen.Wizard) }; Spacer(Modifier.width(8.dp)) }
+            if (vm.cfView?.down == true) { Banner(t("cf_banner_down"), t("cf_banner_check")) { vm.go(Screen.Cloudflare) }; Spacer(Modifier.width(8.dp)) }
+            else if (vm.setup?.complete == false) { Banner(t("banner_pending"), t("configure")) { vm.go(Screen.Wizard) }; Spacer(Modifier.width(8.dp)) }
             TextButton(onClick = { vm.setLanguage(if (vm.lang == "es") "en" else "es") }, modifier = Modifier.heightIn(min = TAP.dp)) {
                 Icon(Icons.Rounded.Translate, null, tint = C.Muted); Spacer(Modifier.width(6.dp))
                 Text(if (vm.lang == "es") "EN" else "ES", color = C.Muted, fontWeight = FontWeight.Bold, fontSize = 17.sp)

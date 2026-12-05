@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_START) vm.relayStart()
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.relayStop()
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.onResumeInstall(this); vm.checkUpdates(); vm.subResume() }   // throttled to 6 h; silent offline
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.onResumeInstall(this); vm.checkUpdates(); vm.subResume(); vm.cfSync() }   // throttled to 6 h; silent offline
         })
         setContent {
             ListoTheme {
@@ -60,6 +60,9 @@ class MainActivity : ComponentActivity() {
                             Screen.Facturas -> FacturasScreen(vm)
                             is Screen.FacturaDetail -> FacturaDetailScreen(vm, s.saleId)
                             Screen.Recibidas -> RecibidasScreen(vm)
+                            is Screen.RecibidaDetail -> RecibidaDetailScreen(vm, s.id)
+                            Screen.Cloudflare -> CloudflareScreen(vm)
+                            is Screen.WizardAt -> DgiiWizardScreen(vm, s.step)
                             Screen.Queue -> QueueScreen(vm)
                             Screen.Sales -> SalesScreen(vm)
                             Screen.Subscription -> SubscriptionScreen(vm)

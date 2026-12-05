@@ -41,7 +41,7 @@ class GuideTest {
     }
 
     private val fake = object : GuidePages {
-        override val count = 46
+        override val count = 75
         override fun render(i: Int, widthPx: Int) = android.graphics.Bitmap.createBitmap(200, 283, android.graphics.Bitmap.Config.ARGB_8888)
         override fun close() {}
     }
@@ -52,18 +52,18 @@ class GuideTest {
         rule.onNode(androidx.compose.ui.test.hasScrollToIndexAction()).performScrollToIndex(12)   // the 13th tile (menu grew by Suscripción)
         idle(); rule.onNodeWithContentDescription("Ayuda con configuración").performScrollTo().performClick(); idle()
         assertEquals(Screen.Guide, v.screen)
-        rule.onNodeWithTag("guide_indicator").assertTextEquals("Página 1 de 46")
+        rule.onNodeWithTag("guide_indicator").assertTextEquals("Página 1 de 75")
         rule.onNodeWithText("Anterior", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Siguiente", substring = true).performClick(); idle()
-        rule.onNodeWithTag("guide_indicator").assertTextEquals("Página 2 de 46")
+        rule.onNodeWithTag("guide_indicator").assertTextEquals("Página 2 de 75")
         rule.onNodeWithTag("guide_page").performTouchInput { doubleClick() }; idle()
         rule.onNodeWithTag("guide_page").performTouchInput { pinch(center - Offset(50f, 0f), center + Offset(50f, 0f), center - Offset(200f, 0f), center + Offset(200f, 0f)) }; idle()
         rule.onNodeWithText("Anterior", substring = true).performClick(); idle()
-        rule.onNodeWithTag("guide_indicator").assertTextEquals("Página 1 de 46")
+        rule.onNodeWithTag("guide_indicator").assertTextEquals("Página 1 de 75")
         rule.onNodeWithText("Contenido").performClick(); idle()
         rule.onAllNodesWithText("certificado", substring = true, ignoreCase = true).onFirst().assertExists()
         rule.onNodeWithText("Etapa 7", substring = true).performScrollTo().performClick(); idle()
         val p7 = GuideAssets.index(app).first { it.second.startsWith("Etapa 7") }.first
-        rule.onNodeWithTag("guide_indicator").assertTextEquals("Página $p7 de 46")
+        rule.onNodeWithTag("guide_indicator").assertTextEquals("Página $p7 de 75")
     }
 }

@@ -2,6 +2,7 @@
 """Builds the single merged guide: guia-listo-pos.html -> ../guia-listo-pos.pdf + ../guia-indice.tsv.
 Two passes: render, find each section's page with pdftotext, write page numbers into the TOC, render again."""
 import re, subprocess, os, html, sys
+import cf_section
 D = os.path.dirname(os.path.abspath(__file__)); os.chdir(D)
 src = open("guia-dgii.html", encoding="utf-8").read()
 css = src[:src.index("</style>")]
@@ -22,7 +23,7 @@ cert_new = (st("A", "Abre el asistente DGII", "Arriba sale <b>Facturas DGII: fal
 a = body.index('<div class="st"><div class="hd"><div class="n">A</div>'); b = body.index('<div class="st"><div class="hd"><div class="n">C</div>'); b = body.index('</div>\n', body.index('</figure>', b)) + len('</div>\n')
 body = body[:a] + cert_new + body[b:]
 
-# --- Etapa 7: all 12 wizard steps ---
+# --- Etapa 8: all 13 wizard steps ---
 W = [("1", "Hola", "La bienvenida: <i>Vamos a conectar tu negocio con la DGII</i>.", "Toca <b>¡Vamos a empezar!</b>. Puedes seguir vendiendo mientras tanto.", "00-hola.png"),
  ("2", "El nombre de tu negocio", "<i>¿Cómo se llama tu negocio?</i>", "Escríbelo tal como sale en tu RNC.", "01-nombre.png"),
  ("3", "Tu RNC o cédula", "Un cuadro para el número.", "Escribe 9 números (RNC) u 11 (cédula). Si falta un número, la app te avisa.", "02-rnc.png"),
@@ -33,14 +34,19 @@ W = [("1", "Hola", "La bienvenida: <i>Vamos a conectar tu negocio con la DGII</i
  ("8", "La contraseña", "Un cuadro para la contraseña.", "Escríbela y toca <b>Seguir</b>.", "07-clave.png"),
  ("9", "Tus números de factura", "Tipos <b>E31</b> (crédito fiscal), <b>E32</b> (consumo), <b>E34</b> (nota de crédito).", "Copia lo que te dio la DGII: <b>Desde</b>, <b>Hasta</b> y la <b>Fecha de vencimiento</b>. Para E31 la fecha es obligatoria.", "08-numeros.png"),
  ("10", "¿Practicar o de verdad?", "<b>Pruebas</b>, <b>Certificación</b> y <b>Producción</b>.", "Empieza en <b>Pruebas</b>. Las direcciones de la DGII ya vienen puestas; no tienes que copiar nada.", "09-ambiente.png"),
- ("11", "Probemos la conexión", "Un botón para mandar un saludo a la DGII.", "Tócalo. Si sale bien, sigue.", "10-probar.png"),
- ("12", "¡Todo listo!", "El resumen de todo.", "Si algo falta, tócalo para completarlo.", "11-todo-listo.png")]
+ ("11", "Recibir facturas", "Tu buzón de Cloudflare y sus tres direcciones para la DGII.", "Si el buzón no está en verde, toca <b>Configurar Cloudflare</b> (Etapa 5). Cuando esté en verde y hayas puesto las direcciones en la DGII, toca <b>Ya las puse en la DGII</b>.", "10-recibir.png"),
+ ("12", "Probemos la conexión", "Un botón para mandar un saludo a la DGII.", "Tócalo. Si sale bien, sigue.", "11-probar.png"),
+ ("13", "¡Todo listo!", "El resumen de todo.", "Si algo falta, tócalo para completarlo.", "12-todo-listo.png")]
 wiz = "".join(st(n, t, v, h, i) for n, t, v, h, i in W)
-a = body.index('<div class="st"><div class="hd"><div class="n">7.1</div>'); b = body.index('<div class="chk"><h4>✔ Lista de esta etapa: CajitaRD')
+a = body.index('<div class="st"><div class="hd"><div class="n">8.1</div>'); b = body.index('<div class="chk"><h4>✔ Lista de esta etapa: CajitaRD')
 body = body[:a] + wiz + body[b:]
 body = body.replace("<li>Rangos copiados igualito</li>", "<li>Dirección puesta</li><li>Rangos copiados igualito, con fecha de vencimiento</li>")
 body = re.sub(r"En el paso 4: <b>Producción</b>", "En el paso 10 (<i>¿Practicar o de verdad?</i>): <b>Producción</b>", body)
 body = body.replace("Las direcciones marcadas <b>NO VERIFICADO</b> cópialas solo de documentos de la DGII.", "")
+body = body.replace("<li>Ambiente correcto</li>", "<li>Ambiente correcto</li><li>Buzón de Cloudflare en verde (paso 11)</li>")
+# --- Etapa 5: Configura Cloudflare (the business's own e-CF inbox) ---
+k = body.index('<h1 class="sec pb">Etapa 6 · Portal de Certificación')
+body = body[:k] + cf_section.section() + body[k:]
 
 # --- Part 1: using the app (v8) ---
 p1 = '''
@@ -70,7 +76,7 @@ p1 = '''
 <li>Toca <span class="btn">Tomar foto</span> o <span class="btn">Escoger foto</span>.</li>
 <li>Escribe el <b>Nombre</b> y el <b>Precio</b>. Toca <span class="btn g">Guardar</span>.</li></ol>
 <img class="shot" src="v8/v8-carpeta.png">
-<div class="tip"><b>El precio que pones es sin ITBIS.</b> Al final de la venta, el interruptor <b>18% ITBIS</b> le suma el 18% al total; si vendes canasta básica, usa <b>16% ITBIS (canasta básica)</b> en su lugar (nunca los dos). <b>10% Propina legal</b> suma el 10%, si lo usas. ¿Una venta no lleva ITBIS? Apaga los dos de ITBIS.</div>
+<div class="tip"><b>El precio que pones es sin ITBIS.</b> En el carrito, cada producto tiene tres botones en fila: <b>18%</b>, <b>16%</b> (canasta básica) o <b>Exento</b>. Escoge uno en cada producto; hasta que todos tengan su tasa, <b>COBRAR</b> no se activa. El ITBIS sale separado por tasa en el recibo. <b>10% Propina legal</b> es para toda la venta y suma el 10%, si lo usas.</div>
 <div class="tip"><b>¿Quieres cambiar o borrar un producto?</b> <b>Opciones → Editar productos</b>.</div>
 <div class="step pb"><div class="num">5</div><h2>Haz una venta</h2></div>
 <ol><li>Toca la foto del producto. Cada toque suma uno. ¿Algo sin producto? Toca <b>Otro monto</b>.</li>
@@ -94,7 +100,7 @@ p1 = '''
 <div class="step pb"><div class="num">8</div><h2>Opciones</h2></div>
 <img class="shot" src="v8/v8-menu.png">
 <ul class="check"><li><b>Editar productos</b>: cambia, ordena o borra productos y carpetas.</li><li><b>Cuadre de caja</b>: abrir, ver las ventas del día y cerrar.</li>
-<li><b>Facturas</b>: las que tú emites. <b>Facturas recibidas</b> te explica dónde ver en la Oficina Virtual las que te mandan tus suplidores (CajitaRD no las recibe).</li><li><b>Ventas</b> y <b>Reportes</b>: lo que has vendido.</li>
+<li><b>Facturas</b>: las que tú emites. <b>Facturas recibidas</b>: las que te mandan tus suplidores, que llegan solas a tu buzón de Cloudflare.</li><li><b>Cloudflare (recibir facturas)</b>: tu buzón para recibirlas (Parte 2, Etapa 5).</li><li><b>Ventas</b> y <b>Reportes</b>: lo que has vendido.</li>
 <li><b>Impresora</b>, <b>DGII</b> (el asistente de la Parte 2) y <b>Ajustes</b>.</li><li><b>Ayuda con configuración</b>: esta misma guía, dentro de la app y sin internet.</li></ul>
 <div class="step pb"><div class="num">9</div><h2>Ver tus facturas</h2></div>
 <ol><li><b>Opciones → Facturas</b>. Escoge las fechas y, si quieres, el estado: <span class="btn g">Aceptada</span> <span class="btn" style="background:#9A5B00">Pendiente</span> <span class="btn" style="background:#B42318">Rechazada</span>.</li>
@@ -104,16 +110,15 @@ p1 = '''
 <div class="tip"><b>¿Una rechazada?</b> No se reenvía igual: confirma con la DGII o tu contador qué hacer.</div>
 <div class="tip"><b>¿Sin internet?</b> Sigue vendiendo. Las facturas se guardan y se mandan solas cuando vuelva (la DGII da hasta 72 horas). El recibo dice que se emitió en contingencia.</div>
 <div class="step pb"><div class="num">10</div><h2>Las facturas que te mandan tus suplidores</h2></div>
-<p>CajitaRD no recibe las facturas electrónicas que te mandan tus suplidores. Las ves en la Oficina Virtual de la DGII, donde la DGII las guarda de todos modos.</p>
+<p>Las facturas electrónicas que te mandan tus suplidores llegan solas a CajitaRD, a través de tu buzón de Cloudflare. El buzón le contesta a la DGII por ti, aunque tu tableta esté apagada.</p>
 <ol>
-<li>Entra a la Oficina Virtual en <b>dgii.gov.do/ofv</b> con tu usuario (RNC o cédula), tu clave y el código de transacción.</li>
-<li>Abre el menú <b>Facturación Electrónica</b>. Ese menú aparece cuando ya eres emisor electrónico.</li>
-<li>Toca <b>Consulta e-NCF Recibidos</b>.</li>
-<li>Escribe el RNC del suplidor que te facturó y el rango de fechas (Desde–Hasta). También puedes filtrar por tipo de e-NCF y por aprobación comercial.</li>
+<li>Configura tu buzón una sola vez: <b>Opciones → Cloudflare (recibir facturas)</b>. Son 7 pasos y te toma unos 10 minutos (Parte 2, Etapa 5).</li>
+<li>Abre <b>Opciones → Facturas recibidas</b>. Ahí ves cada factura con el suplidor, la fecha y el monto, y el total del mes.</li>
+<li>Toca <b>Buscar nuevas</b> para bajarlas ahora mismo; CajitaRD también las baja solo.</li>
+<li>Toca una factura para ver el detalle o <b>Compartir el XML</b> con tu contador.</li>
 </ol>
-<p>En la app, <b>Opciones → Facturas recibidas</b> te muestra esta misma explicación.</p>
-<img class="shot" src="v8/recibidas-ofv.png">
-<div class="tip"><b>Direcciones (URL) de recepción.</b> CajitaRD no da las direcciones de internet para recibir facturas ni para la aprobación comercial. Si la DGII te las pide para ser emisor electrónico, <b>no uses direcciones de CajitaRD</b>. Pregúntale a tu contador, o usa el Facturador Gratuito de la DGII u otro proveedor, para esa parte. Si ya habías pegado direcciones de CajitaRD, cámbialas en la Oficina Virtual: <b>Facturación Electrónica → Mantenimiento Directorio FE</b>.</div>
+<img class="shot" src="cf/recibidas-lista.png">
+<div class="tip"><b>¿Sale «Falta configurar tu buzón de Cloudflare»?</b> Toca <b>Configurar Cloudflare</b> y sigue los pasos. Si en la pantalla de ventas sale <b>Tu buzón de facturas no responde</b>, toca <b>Revisar</b>.</div>
 <h1 class="sec pb" data-toc="Parte 2 · Facturación electrónica DGII">Parte 2 · Facturación electrónica DGII, paso a paso</h1>
 <p class="lead">Cómo hacerte emisor electrónico tú mismo, directo con la DGII, y dejar tu caja lista.</p>
 '''
@@ -129,9 +134,9 @@ extra_src = '''<h2 style="color:#0B524C">Documentos técnicos usados por la app<
 body = body.replace('<div class="tip"><b>Recuerda:</b> las pantallas de la DGII pueden cambiar.', extra_src + '<div class="tip"><b>Recuerda:</b> las pantallas de la DGII pueden cambiar.')
 
 cover = '''<div class="cover"><img src="cajitard.svg"><div><span class="logo">CajitaRD</span><h1>Guía completa</h1>
-<p>Usar la app y conectarla con la DGII. Versión 0.6.0 · octubre 2026</p></div></div>
+<p>Usar la app y conectarla con la DGII. Versión 0.9 · diciembre 2026</p></div></div>
 <div class="tip"><b>Importante.</b> Esta guía no es asesoría legal ni de impuestos. Lo que pasa fuera de la app: <b>confirma con la DGII o tu contador</b>.</div>'''
-extra_css = '''
+extra_css = cf_section.CSS + '''
 img.shot{width:auto;max-width:100%;max-height:330px;display:block;margin:8px auto}
 .toc{list-style:none;padding:0;margin:8px 0}.toc li{display:flex;font-size:13pt;margin:7px 0;break-inside:avoid}
 .toc li span.t{flex:none;max-width:85%}.toc li span.d{flex:1;border-bottom:2px dotted #9FB8B4;margin:0 6px 5px}.toc li b{color:#0B524C}

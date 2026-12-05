@@ -7,6 +7,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import com.listo.pos.ui.WizStep
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -64,14 +67,14 @@ class DgiiShotsTest {
     }
     @org.junit.After fun noFakeDgii() { Graph.transportForTests = null }
     @Test fun s10() { Graph.transportForTests = okDgii
-        shot("10-probar", 10, { biz(it); it.settings.set("dgii.mode", "DIRECT") }) { rule.onNodeWithText("📡 Probar conexión").performClick(); Thread.sleep(300) } }
-    @Test fun s11() = shot("11-todo-listo", 11, ::biz)
-    @Test fun recibidas_ofv() {
+        shot("11-probar", WizStep.PRUEBA.ordinal, { biz(it); it.settings.set("dgii.mode", "DIRECT") }) { rule.onNodeWithText("📡 Probar conexión").performClick(); Thread.sleep(300) } }
+    @Test fun s11() = shot("12-todo-listo", WizStep.LISTO.ordinal, ::biz)
+    @Test fun s09b() = shot("10-recibir", WizStep.RECIBIR.ordinal, ::biz)
+    @Test fun recibidas_setup() {
         val v = vm(::biz)
         rule.setContent { ListoTheme { RecibidasScreen(v) } }
         idle()
-        rule.onNodeWithText("Consulta e-NCF Recibidos", substring = true, useUnmergedTree = true).assertExists()
-        rule.onNodeWithText("dgii.gov.do/ofv", substring = true, useUnmergedTree = true).assertExists()
-        rule.onRoot().captureRoboImage("$out/recibidas-ofv.png")
+        rule.onAllNodesWithText("Configurar Cloudflare", substring = true, useUnmergedTree = true).onFirst().assertExists()
+        rule.onRoot().captureRoboImage("$out/recibidas.png")
     }
 }

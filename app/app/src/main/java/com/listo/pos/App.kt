@@ -33,7 +33,14 @@ class Graph private constructor(ctx: Context) {
     val incoming = com.listo.pos.relay.IncomingDocs(db, received, { settings.business()?.rnc },
         { if (CertStore.has()) RsaXmlDsigSigner({ CertStore.key() }, { CertStore.cert() }) else NoSigner })
 
+    /** The business's own e-CF inbox on ITS free Cloudflare account (never on CajitaRD's servers). */
+    val cf = com.listo.pos.cf.CfNode(db, settings, received, { CertStore.encrypt(it) }, { CertStore.decrypt(it) },
+        { ctx.applicationContext.assets.open("cf/cajitard-ecf.js").bufferedReader().use { it.readText() } },
+        http = cfHttpForTests ?: com.listo.pos.cf.DefaultHttp)
+
     companion object {
+        /** Tests only: stands in for Cloudflare + the business inbox. Never set by the app. */
+        @Volatile var cfHttpForTests: com.listo.pos.cf.CfHttp? = null
         @Volatile private var g: Graph? = null
         /** Tests only (screenshot of "Probar conexión"): stands in for the DGII. Never set by the app. */
         @Volatile var transportForTests: com.listo.pos.ecf.FiscalTransport? = null

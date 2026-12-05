@@ -53,6 +53,7 @@ enum class WizStep(val key: String, val icons: List<ImageVector>, val tint: Colo
     CLAVE("clave", listOf(Icons.Rounded.Key, Icons.Rounded.Lock), Color(0xFF7C3AED)),
     NUMEROS("numeros", listOf(Icons.Rounded.MenuBook, Icons.Rounded.Numbers), Color(0xFFBE185D)),
     AMBIENTE("ambiente", listOf(Icons.Rounded.SportsSoccer, Icons.Rounded.EmojiEvents), Color(0xFF15803D)),
+    RECIBIR("recibir", listOf(Icons.Rounded.MoveToInbox, Icons.Rounded.Cloud, Icons.Rounded.Link), Color(0xFFF38020)),
     PRUEBA("prueba", listOf(Icons.Rounded.WifiTethering, Icons.Rounded.CheckCircle), Color(0xFF15803D)),
     LISTO("listo", listOf(Icons.Rounded.Celebration, Icons.Rounded.TaskAlt), Color(0xFF15803D));
 }
@@ -93,6 +94,7 @@ fun DgiiWizardScreen(vm: AppVm, startStep: Int = 0) {
         WizStep.ARCHIVO, WizStep.CLAVE -> s?.certificate == true || s?.mode == "PROVIDER"
         WizStep.NUMEROS -> s?.ranges == true
         WizStep.AMBIENTE -> s?.environment == true
+        WizStep.RECIBIR -> s?.receiving == true && s.directory
         WizStep.PRUEBA -> s?.tested == true
         WizStep.LISTO -> s?.complete == true
     }
@@ -124,6 +126,7 @@ fun DgiiWizardScreen(vm: AppVm, startStep: Int = 0) {
                 WizStep.CLAVE -> StepClave(vm, w, ::next)
                 WizStep.NUMEROS -> StepNumeros(vm, ::next)
                 WizStep.AMBIENTE -> StepAmbiente(vm, w, ::next)
+                WizStep.RECIBIR -> StepRecibir(vm, ::next)
                 WizStep.PRUEBA -> StepPrueba(vm, ::next)
                 WizStep.LISTO -> StepListo(vm, steps.dropLast(1).map { it to done(it) }) { idx -> i = idx }
             }
@@ -137,7 +140,7 @@ fun DgiiWizardScreen(vm: AppVm, startStep: Int = 0) {
 }
 
 @Composable
-private fun WizProgress(vm: AppVm, i: Int, n: Int, done: List<Boolean>, jump: (Int) -> Unit) {
+internal fun WizProgress(vm: AppVm, i: Int, n: Int, done: List<Boolean>, jump: (Int) -> Unit) {
     Surface(color = C.Paper, shadowElevation = 1.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -165,23 +168,26 @@ private fun WizProgress(vm: AppVm, i: Int, n: Int, done: List<Boolean>, jump: (I
 
 /** Big friendly picture: the step's icons in coloured circles joined by arrows. */
 @Composable
-fun StepPicture(step: WizStep) {
-    Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(32.dp)).background(step.tint.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+fun StepPicture(step: WizStep) = StepPicture(step.icons, step.tint)
+
+@Composable
+fun StepPicture(icons: List<ImageVector>, tint: Color) {
+    Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(32.dp)).background(tint.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            step.icons.forEachIndexed { k, ic ->
-                if (k > 0) Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = step.tint.copy(alpha = 0.6f), modifier = Modifier.size(40.dp))
-                Box(Modifier.size(if (k == 0) 120.dp else 96.dp).clip(CircleShape).background(if (k == 0) step.tint else Color.White), contentAlignment = Alignment.Center) {
-                    Icon(ic, null, tint = if (k == 0) Color.White else step.tint, modifier = Modifier.size(if (k == 0) 68.dp else 54.dp))
+            icons.forEachIndexed { k, ic ->
+                if (k > 0) Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = tint.copy(alpha = 0.6f), modifier = Modifier.size(40.dp))
+                Box(Modifier.size(if (k == 0) 120.dp else 96.dp).clip(CircleShape).background(if (k == 0) tint else Color.White), contentAlignment = Alignment.Center) {
+                    Icon(ic, null, tint = if (k == 0) Color.White else tint, modifier = Modifier.size(if (k == 0) 68.dp else 54.dp))
                 }
             }
         }
     }
 }
 
-@Composable private fun NextButton(vm: AppVm, enabled: Boolean = true, label: String? = null, onClick: () -> Unit) =
+@Composable internal fun NextButton(vm: AppVm, enabled: Boolean = true, label: String? = null, onClick: () -> Unit) =
     BubbleButton(label ?: vm.t("wz_next"), Modifier.fillMaxWidth().padding(top = 16.dp), color = C.Ok, enabled = enabled, icon = Icons.AutoMirrored.Rounded.ArrowForward, onClick = onClick)
 
-@Composable private fun Choice(label: String, sub: String, on: Boolean, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+@Composable internal fun Choice(label: String, sub: String, on: Boolean, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = CardShape, color = if (on) C.PrimarySoft else C.Paper, border = BorderStroke(if (on) 3.dp else 1.dp, if (on) C.Primary else C.Line),
         modifier = modifier.semantics { selected = on; contentDescription = label }) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -375,6 +381,32 @@ private fun saveBiz(vm: AppVm, w: WizState) {
             listOf("recepcion", "recepcionFc", "seed", "validateSeed", "trackStatus").forEachIndexed { k, key -> settings.set("dgii.url.$key.$e", v[k].ifBlank { null }) }
         }
         vm.refreshSetup(); next()
+    }
+}
+
+/** Directorio FE: the DGII requires every issuer to also receive. The URLs come from the business's own Cloudflare inbox. */
+@Composable private fun StepRecibir(vm: AppVm, next: () -> Unit) {
+    val t = vm.t; val g = vm.g ?: return
+    var v by remember { mutableStateOf<com.listo.pos.cf.CfNode.View?>(null) }; var env by remember { mutableStateOf("certecf") }; var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tick, vm.cfView) { withContext(vm.dbx) { g.cf.view() to (g.settings.business()?.env?.lowercase() ?: "testecf") }.let { (a, b) -> v = a; env = b } }
+    val vv = v ?: return
+    CfStatusCard(vm, vv)
+    if (!vv.green) {
+        Para(t("wz_recibir_need_cf"))
+        BubbleButton(t("wz_recibir_go_cf"), Modifier.fillMaxWidth().padding(top = 8.dp), color = Color(0xFFF38020), icon = Icons.Rounded.Cloud) { vm.go(Screen.Cloudflare) }
+        Para(t("wz_recibir_blocked"), C.Warn)
+        NextButton(vm, label = t("wz_skip"), onClick = next)
+        return
+    }
+    Text(t("wz_recibir_urls").format(t("env_" + env.uppercase())), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.padding(top = 8.dp))
+    g.cf.urls(vv.base, env)?.let { UrlRows(vm, it) }
+    CardBox(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text(t("cf_where_title"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+        (1..3).forEach { Para("$it. " + t("cf_where_$it")) }
+    }
+    if (vv.directoryConfirmed) Para("✓ " + t("wz_recibir_confirmed"), C.Ok)
+    NextButton(vm, label = t(if (vv.directoryConfirmed) "wz_next" else "wz_recibir_done")) {
+        vm.io { settings.set("dgii.dir.confirmed", "1") }; vm.refreshSetup(); tick++; next()
     }
 }
 
