@@ -54,6 +54,14 @@ class SubClient(
         val bytes = runCatching { Base64.getDecoder().decode(m["pdf_base64"] as String) }.getOrNull()?.takeIf { it.size > 4 && String(it, 0, 4, Charsets.ISO_8859_1) == "%PDF" } ?: throw SubError("respuesta")
         return SubInvoices.saneFilename(m["filename"] as? String) to bytes
     }
+    /** Saves the "RNC para crédito fiscal" (empty clears it). Returns what the relay stored. */
+    suspend fun saveBuyerRnc(rnc: String, name: String?, buyerRnc: String): String? = call("billing", rnc, name, mapOf("buyer_rnc" to buyerRnc))["buyer_rnc"] as? String
+    /** The PDF of the charge's e-CF (Factura e-CF). Never returns something that is not a PDF. */
+    suspend fun ecfPdf(rnc: String, name: String?, id: String): Pair<String, ByteArray> {
+        val m = call("ecf-pdf", rnc, name, mapOf("id" to id))
+        val bytes = runCatching { Base64.getDecoder().decode(m["pdf_base64"] as String) }.getOrNull()?.takeIf { it.size > 4 && String(it, 0, 4, Charsets.ISO_8859_1) == "%PDF" } ?: throw SubError("respuesta")
+        return SubInvoices.saneFilename(m["filename"] as? String) to bytes
+    }
     suspend fun portalUrl(rnc: String, name: String?): String = call("portal", rnc, name)["url"] as? String ?: throw SubError("respuesta")
 
     private suspend fun rawCall(action: String, rnc: String, name: String?, extra: Map<String, Any?> = emptyMap()): String = callText(action, rnc, name, extra)

@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.listo.pos.core.Money
@@ -189,6 +190,8 @@ fun SubscriptionScreen(vm: AppVm) {
                 HorizontalDivider(color = C.Line, modifier = Modifier.padding(vertical = 8.dp))
                 InfoRow(t("sub_next"), if (show == Show.FREE) t("sub_next_free") else if ((show == Show.ACTIVE || show == Show.UNTIL) && v?.periodEnd != null) subDate(lang, v.periodEnd) else "—", t("sub_next_help"))
             }
+            // ---- RNC para crédito fiscal (Rafael's e-CF for each charge: E31 with this RNC, else E32)
+            if (rnc != null && show != Show.FREE && v?.ecfAvailable == true) SubBuyerRncCard(vm, v.buyerRnc)
             // ---- actions
             if (show != Show.FREE && rnc != null) {
                 CardBox {
@@ -222,7 +225,7 @@ fun SubscriptionScreen(vm: AppVm) {
                     }
                 }
             }
-            vm.subMsg?.let { k -> Surface(shape = RoundedCornerShape(18.dp), color = if (k == "sub_code_ok") C.PrimarySoft else C.AccentSoft, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
+            vm.subMsg?.takeIf { !it.startsWith("sub_cf_") }?.let { k -> Surface(shape = RoundedCornerShape(18.dp), color = if (k == "sub_code_ok") C.PrimarySoft else C.AccentSoft, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
                 Column(Modifier.padding(14.dp)) {
                     Text(t(k), fontSize = 18.sp, color = C.Ink, lineHeight = 25.sp)
                     if (k == "sub_err_cert") OutlineBubble(t("sub_go_dgii"), Modifier.padding(top = 8.dp)) { vm.go(Screen.Wizard) } } } }
@@ -325,6 +328,8 @@ private fun InfoRow(label: String, value: String, help: String?, second: String?
 @Composable
 fun SubInvoicesScreen(vm: AppVm) {
     val t = vm.t; val lang = vm.lang; val ctx = LocalContext.current
+    var ecfOpen by remember { mutableStateOf<com.listo.pos.sub.InvRow?>(null) }
+    ecfOpen?.let { inv -> inv.ecf?.let { e -> EcfDialog(vm, inv, e) { ecfOpen = null } } }
     Column(Modifier.fillMaxSize().background(C.Bg).testTag("sub_invoices_screen")) {
         BackBar(t("sub_inv_title"), t("back"), vm::back) { if (vm.subBusy) CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 4.dp) }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -342,12 +347,84 @@ fun SubInvoicesScreen(vm: AppVm) {
                                 Text(subDateShort(lang, i.paidAt), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink)
                                 Text(t("sub_inv_period").format(subDateShort(lang, i.periodStart), subDateShort(lang, i.periodEnd)), fontSize = 16.sp, color = C.Muted)
                                 Text(t("sub_inv_tap"), fontSize = 15.sp, color = C.Primary, fontWeight = FontWeight.SemiBold)
+                                i.ecf?.let { e -> EcfChip(t, e, Modifier.padding(top = 8.dp).testTag("sub_ecf_" + i.id)) { ecfOpen = i } }
                             }
                             Text(Money.formatRd(i.amountCents), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
                         }
                     }
                 }
-                if (vm.subInvoices.isNotEmpty()) Text(t("sub_inv_note"), fontSize = 16.sp, color = C.Muted, lineHeight = 22.sp)
+                if (vm.subInvoices.isNotEmpty()) Text(t(if (vm.subInvoices.any { it.ecf != null }) "sub_inv_note_ecf" else "sub_inv_note"), fontSize = 16.sp, color = C.Muted, lineHeight = 22.sp)
+            }
+        }
+    }
+}
+
+
+/** "RNC para crédito fiscal": optional; saved at the relay. Empty = factura de consumo (E32). */
+@Composable
+private fun SubBuyerRncCard(vm: AppVm, saved: String?) {
+    val t = vm.t
+    var cf by remember(saved) { mutableStateOf(saved.orEmpty()) }
+    CardBox(Modifier.testTag("sub_cf_card")) {
+        Text(t("sub_cf_title"), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+        Field(t("sub_cf_label"), cf, { cf = it.filter(Char::isDigit).take(11) }, numeric = true, help = t("sub_cf_help"), modifier = Modifier.padding(top = 6.dp).testTag("sub_cf_rnc"))
+        if (saved != null) Text(t("sub_cf_now").format(saved), fontSize = 16.sp, color = C.Ok, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+        vm.subMsg?.takeIf { it.startsWith("sub_cf_") }?.let { k -> Surface(shape = RoundedCornerShape(14.dp), color = if (k == "sub_cf_bad") RedBg else C.PrimarySoft, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+            Text(t(k), fontSize = 17.sp, color = if (k == "sub_cf_bad") C.Danger else C.Ink, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp, modifier = Modifier.padding(12.dp).testTag("sub_cf_msg")) } }
+        Spacer(Modifier.height(8.dp))
+        BubbleButton(t("sub_cf_save"), enabled = !vm.subBusy && cf != saved.orEmpty() && (cf.isEmpty() || cf.length == 9 || cf.length == 11), modifier = Modifier.fillMaxWidth().testTag("sub_cf_save")) { vm.subSaveBuyerRnc(cf) }
+    }
+}
+
+private fun ecfColor(e: com.listo.pos.sub.EcfInfo) = when { e.accepted -> C.Ok; e.rejected -> C.Danger; else -> C.Warn }
+private fun ecfStatus(t: (String) -> String, e: com.listo.pos.sub.EcfInfo) = t("sub_ecf_st_" + e.status).let { if (it == "sub_ecf_st_" + e.status) e.statusLabel else it }
+
+/** Compact "Factura e-CF · E32… · estado" button on a charge row. */
+@Composable
+private fun EcfChip(t: (String) -> String, e: com.listo.pos.sub.EcfInfo, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(50), color = C.PrimarySoft, border = BorderStroke(1.dp, C.Primary.copy(alpha = .35f)), modifier = modifier.heightIn(min = 48.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.QrCode2, null, tint = C.Primary, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(8.dp))
+            Text(t("sub_ecf_btn") + (e.encf?.let { " · $it" } ?: ""), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.PrimaryDark)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(ecfColor(e))); Spacer(Modifier.width(6.dp))
+            Text(ecfStatus(t, e), fontSize = 15.sp, color = ecfColor(e), fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Factura e-CF: e-NCF, DGII status, QR; share or print the PDF. */
+@Composable
+private fun EcfDialog(vm: AppVm, inv: com.listo.pos.sub.InvRow, e: com.listo.pos.sub.EcfInfo, onClose: () -> Unit) {
+    val t = vm.t; val ctx = LocalContext.current
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(shape = CardShape, color = C.Paper, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(.92f).testTag("sub_ecf_dialog")) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(e.typeName ?: t("sub_ecf_title"), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
+                if (e.test) Surface(shape = RoundedCornerShape(14.dp), color = C.WarnBg, modifier = Modifier.fillMaxWidth()) {
+                    Text(t("sub_ecf_test"), fontSize = 16.sp, color = C.Warn, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp, modifier = Modifier.padding(12.dp)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        InfoRow(t("sub_ecf_encf"), e.encf ?: "—", null)
+                        Column { Text(t("sub_ecf_status"), fontSize = 16.sp, color = C.Muted, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(12.dp).clip(CircleShape).background(ecfColor(e))); Spacer(Modifier.width(8.dp))
+                                Text(ecfStatus(t, e), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ecfColor(e), modifier = Modifier.testTag("sub_ecf_status")) } }
+                        InfoRow(t("sub_ecf_date"), e.issueDate?.replace('-', '/') ?: subDateShort(vm.lang, inv.paidAt), null)
+                        e.buyerRnc?.let { InfoRow(t("sub_ecf_buyer"), it, null) }
+                        e.securityCode?.let { InfoRow(t("sub_ecf_code"), it, null) }
+                        InfoRow(t("sub_price"), Money.formatRd(inv.amountCents), null)
+                    }
+                    e.qrUrl?.let { url -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 12.dp)) {
+                        val bmp = remember(url) { qrBitmap(url, 480) }
+                        androidx.compose.foundation.Image(bmp.asImageBitmap(), null, modifier = Modifier.size(180.dp).testTag("sub_ecf_qr"))
+                        Text(t("sub_ecf_qr_help"), fontSize = 14.sp, color = C.Muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 180.dp)) } }
+                }
+                vm.subMsg?.let { k -> Text(t(k), fontSize = 16.sp, color = C.Danger) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    BubbleButton(t("sub_ecf_share"), enabled = !vm.subBusy && e.encf != null, icon = Icons.Rounded.Share, modifier = Modifier.weight(1f).testTag("sub_ecf_share")) { vm.subOpenEcf(ctx, inv.id, print = false) }
+                    BubbleButton(t("sub_ecf_print"), enabled = !vm.subBusy && e.encf != null, icon = Icons.Rounded.Print, modifier = Modifier.weight(1f).testTag("sub_ecf_print")) { vm.subOpenEcf(ctx, inv.id, print = true) }
+                }
+                OutlineBubble(t("sub_ecf_close"), Modifier.fillMaxWidth()) { onClose() }
             }
         }
     }
