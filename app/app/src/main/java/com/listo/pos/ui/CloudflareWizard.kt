@@ -203,9 +203,10 @@ private fun open(ctx: android.content.Context, url: String) { runCatching { ctx.
 
 @Composable internal fun UrlRows(vm: AppVm, urls: CfNode.Urls) {
     val t = vm.t; val clip = LocalClipboardManager.current
-    listOf(t("ep_relay_rec") to urls.recepcion, t("ep_relay_apr") to urls.aprobacion, t("ep_relay_auth") to urls.autenticacion).forEach { (label, u) ->
+    listOf(Triple(t("ep_relay_rec"), urls.recepcion, "cf_field_rec"), Triple(t("ep_relay_apr"), urls.aprobacion, "cf_field_apr"), Triple(t("ep_relay_auth"), urls.autenticacion, "cf_field_auth")).forEach { (label, u, field) ->
         CardBox(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text(label, fontSize = 17.sp, color = C.Muted, fontWeight = FontWeight.Bold)
+            Text(label, fontSize = 18.sp, color = C.Ink, fontWeight = FontWeight.Bold)
+            Text(t(field), fontSize = 15.sp, color = C.Muted, lineHeight = 21.sp)
             Text(u, fontSize = 17.sp, color = C.Ink, fontFamily = FontFamily.Monospace, lineHeight = 23.sp, modifier = Modifier.padding(vertical = 4.dp))
             OutlineBubble(t("cf_copy"), icon = Icons.Rounded.ContentCopy) { clip.setText(AnnotatedString(u)); vm.toast = t("cf_copied") }
         }
@@ -364,15 +365,9 @@ internal fun cfErrKey(e: Throwable): String = when {
     LaunchedEffect(Unit) { env = withContext(vm.dbx) { g.settings.business()?.env?.lowercase() ?: "certecf" }.let { if (it == "testecf") "certecf" else it } }
     CfStatusCard(vm, v)
     if (!v.green) { Para(t("cf_need_test"), C.Warn); return }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-        listOf("testecf" to "env_TESTECF", "certecf" to "env_CERTECF", "ecf" to "env_ECF").forEach { (e, k) ->
-            BubbleButton(t(k), Modifier.weight(1f), color = if (env == e) C.Primary else C.Chip, textColor = if (env == e) Color.White else C.Ink, minH = 64) { env = e } }
-    }
+    EnvPicker(vm, env) { env = it }
     g.cf.urls(v.base, env)?.let { UrlRows(vm, it) }
-    CardBox(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(t("cf_where_title"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-        (1..3).forEach { Numbered(it, t("cf_where_$it")) }
-    }
+    DgiiWhereGuide(vm)
     BubbleButton(t("cf_go_dgii"), Modifier.fillMaxWidth().padding(top = 12.dp), color = C.Ok, icon = Icons.Rounded.AccountBalance) { vm.go(Screen.WizardAt(WizStep.RECIBIR.ordinal)) }
     OutlineBubble(t("cf_check_now"), Modifier.fillMaxWidth().padding(top = 8.dp), icon = Icons.Rounded.Refresh) {
         scope.launch { withContext(Dispatchers.IO) { g.cf.health() }; changed(); vm.cfSync() } }
@@ -392,5 +387,28 @@ internal fun cfErrKey(e: Throwable): String = when {
         }
         if (v.customUrl != null) OutlineBubble(t("cf_domain_clear"), Modifier.fillMaxWidth().padding(top = 8.dp)) {
             scope.launch { withContext(vm.dbx) { g.cf.clearCustomDomain() }; dom = ""; changed(); vm.refreshSetup() } }
+    }
+}
+
+/** Where each URL goes in the DGII: Portal de Certificación (postulación, URL Servicio de Prueba, URL Servicios Producción) and
+ *  OFV → Facturación Electrónica → Mantenimiento Directorio FE. Names from the DGII "Proceso de Certificación para ser Emisor
+ *  Electrónico" (Paso 1 d-f, Paso 7, Paso 12, §1.3), Informe Técnico e-CF §5.2 and FAQ e-CF §5. */
+@Composable internal fun DgiiWhereGuide(vm: AppVm) {
+    val t = vm.t
+    Text(t("cf_where_title"), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.padding(top = 12.dp))
+    listOf("a" to 8, "b" to 2, "c" to 6).forEach { (k, n) ->
+        CardBox(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Text(t("cf_where_${k}_t"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Primary)
+            (1..n).forEach { Numbered(it, t("cf_where_${k}_$it")) }
+        }
+    }
+    Para(t("cf_where_note"), C.Muted)
+}
+
+@Composable internal fun EnvPicker(vm: AppVm, env: String, pick: (String) -> Unit) {
+    val t = vm.t
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+        listOf("testecf" to "env_TESTECF", "certecf" to "env_CERTECF", "ecf" to "env_ECF").forEach { (e, k) ->
+            BubbleButton(t(k), Modifier.weight(1f), color = if (env == e) C.Primary else C.Chip, textColor = if (env == e) Color.White else C.Ink, minH = 64) { pick(e) } }
     }
 }

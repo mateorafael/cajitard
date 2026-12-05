@@ -399,11 +399,9 @@ private fun saveBiz(vm: AppVm, w: WizState) {
         return
     }
     Text(t("wz_recibir_urls").format(t("env_" + env.uppercase())), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.padding(top = 8.dp))
+    EnvPicker(vm, env) { env = it }
     g.cf.urls(vv.base, env)?.let { UrlRows(vm, it) }
-    CardBox(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(t("cf_where_title"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-        (1..3).forEach { Para("$it. " + t("cf_where_$it")) }
-    }
+    DgiiWhereGuide(vm)
     if (vv.directoryConfirmed) Para("✓ " + t("wz_recibir_confirmed"), C.Ok)
     NextButton(vm, label = t(if (vv.directoryConfirmed) "wz_next" else "wz_recibir_done")) {
         vm.io { settings.set("dgii.dir.confirmed", "1") }; vm.refreshSetup(); tick++; next()

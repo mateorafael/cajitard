@@ -155,16 +155,30 @@ def section():
             "Escoge el ambiente en el que estás con la DGII y toca <b>Copiar</b> al lado de cada dirección: <b>Recepción</b>, <b>Aprobación comercial</b> y <b>Autenticación</b>. "
             "Cada ambiente tiene las suyas; todas llegan al mismo buzón.",
             shots("07-direcciones-dgii"))
-    urls = "https://cajitard-ecf.colmado-ejemplo.workers.dev/certecf/fe/"
-    h += st("5.15", "Pégalas en la DGII (Directorio FE)", "En la DGII, tres casillas: URL de recepción, URL de aprobación comercial y URL de autenticación.",
-            "<ol><li><b>Certificación:</b> en el Portal de Certificación, en tu postulación (Etapa 6, pasos 6.3 y 6.9), pega cada dirección en su casilla.</li>"
-            "<li><b>Producción</b>, o si después las cambias: Oficina Virtual → <b>Facturación Electrónica → Mantenimiento Directorio FE</b> (Etapa 6, paso 6.11).</li>"
-            "<li>Usa siempre las del mismo ambiente en el que estás.</li><li>En CajitaRD, en <b>Configurar DGII → Recibir facturas</b>, toca <b>Ya las puse en la DGII</b>.</li></ol>",
-            mock("DGII · Directorio de Facturación Electrónica", field("URL Recepción", urls + "recepcion/api/ecf", 1) + field("URL Aprobación Comercial", urls + "aprobacioncomercial/api/ecf", 2)
-                 + field("URL Autenticación", urls + "autenticacion/api/semilla", 3) + button("Guardar", 4, "b"),
-                 cap="Dibujo hecho para esta guía (no es una pantalla real de la DGII): cada dirección va en su casilla.", title="DGII")
-            + shots("dgii-recibir-pendiente") + shots("dgii-recibir-direcciones"))
-    h += st("5.16", "Si la DGII no acepta tu dirección workers.dev", "En el paso 7 de CajitaRD, el botón <b>¿La DGII no aceptó tu dirección workers.dev?</b>.",
+    cu = "https://cajitard-ecf.colmado-ejemplo.workers.dev/certecf/fe/"; pu = "https://cajitard-ecf.colmado-ejemplo.workers.dev/ecf/fe/"
+    h += st("5.15", "Pégalas en la DGII, paso a paso", "En el paso 7 de CajitaRD, debajo de las direcciones: <b>Paso a paso: dónde pegarlas en la DGII</b>, con tres casos (A, B y C). Cada dirección dice en qué casilla de la DGII va.",
+            "<b>A. Si te estás certificando (Portal de Certificación, postulación):</b><ol><li>Entra al <b>Portal de Certificación de Facturación Electrónica</b> con tu usuario y clave.</li>"
+            "<li>En la opción <b>Emisor Electrónico</b>, toca <b>Crear Postulación</b>.</li><li>En el formulario, baja a la sección <b>Datos del software a utilizar</b>.</li>"
+            "<li>En CajitaRD toca <b>Certificación</b>. Copia <b>Recepción</b> y pégala en <b>URL Recepción</b> ①.</li><li>Copia <b>Aprobación comercial</b> y pégala en <b>URL Aprobación</b> ②.</li>"
+            "<li>Copia <b>Autenticación</b> y pégala en <b>URL Autenticación</b> ③.</li><li>Toca <b>Generar archivo</b>, firma el XML y súbelo (Etapa 6, paso 6.3).</li>"
+            "<li>Si tus direcciones cambian durante la certificación, ponlas otra vez en el paso <b>URL Servicio de Prueba</b> (paso 6.9).</li></ol>",
+            mock("Portal de Certificación · Formulario de postulación", '<p class="mnote"><b>Datos del software a utilizar</b></p>' + field("URL Recepción", cu + "recepcion/api/ecf", 1)
+                 + field("URL Aprobación", cu + "aprobacioncomercial/api/ecf", 2) + field("URL Autenticación", cu + "autenticacion/api/semilla", 3) + button("Generar archivo", None, "b"),
+                 cap="Dibujo hecho para esta guía (no es una pantalla real de la DGII). Los nombres de las casillas son los del documento oficial de la DGII «Proceso de Certificación para ser Emisor Electrónico».", title="DGII")
+            + shots("07d-donde-pegar"))
+    h += st("5.16", "Al final de la certificación: URL Servicios Producción", "En el Portal de Certificación, el paso <b>URL Servicios Producción</b> (Etapa 6, paso 6.11).",
+            "<ol><li>En CajitaRD toca <b>Producción</b>.</li><li>Pega <b>Autenticación</b>, <b>Recepción</b> y <b>Aprobación comercial</b>, cada una en su casilla.</li></ol>"
+            "Según la DGII, estas direcciones pasan solas a tu Oficina Virtual (Directorio FE) cuando te autorizan.", "")
+    h += st("5.17", "Si ya eres emisor electrónico: Oficina Virtual → Mantenimiento Directorio FE", "En la Oficina Virtual, el menú <b>Facturación Electrónica</b> con la opción <b>Mantenimiento Directorio FE</b>.",
+            "<ol><li>Entra a <b>dgii.gov.do/ofv</b> con tu usuario y clave.</li><li>Abre <b>Facturación Electrónica → Mantenimiento Directorio FE</b>.</li>"
+            "<li>En CajitaRD toca <b>Producción</b>. Copia <b>Recepción</b> y pégala en <b>URL Recepción e-CF</b> ①.</li><li>Copia <b>Aprobación comercial</b> y pégala en <b>URL Aprobación Comercial</b> ②.</li>"
+            "<li><b>URL autenticación (Opcional)</b> ③ no es obligatoria: si quieres, pega ahí la de <b>Autenticación</b>.</li><li>Guarda los cambios.</li>"
+            "<li>En CajitaRD, en <b>Configurar DGII → Recibir facturas</b>, toca <b>Ya las puse en la DGII</b>.</li></ol>",
+            mock("Oficina Virtual · Facturación Electrónica · Mantenimiento Directorio FE", field("URL Recepción e-CF", pu + "recepcion/api/ecf", 1) + field("URL Aprobación Comercial", pu + "aprobacioncomercial/api/ecf", 2)
+                 + field("URL autenticación (Opcional)", pu + "autenticacion/api/semilla", 3),
+                 cap="Dibujo hecho para esta guía (no es una pantalla real de la DGII). Nombres de las casillas según el Informe Técnico e-CF y las Preguntas Frecuentes e-CF de la DGII.", title="DGII")
+            + shots("07e-oficina-virtual") + shots("dgii-recibir-pendiente") + shots("dgii-recibir-direcciones"))
+    h += st("5.18", "Si la DGII no acepta tu dirección workers.dev", "En el paso 7 de CajitaRD, el botón <b>¿La DGII no aceptó tu dirección workers.dev?</b>.",
             "Puedes usar tu propio dominio. Solo pagas el dominio, directo al registrador que tú escojas y al precio que él cobre; Cloudflare sigue en Free."
             "<ol><li>Compra un dominio, por ejemplo <b>tunegocio.com</b>.</li><li>En Cloudflare toca <b>Add a domain</b>, escribe tu dominio, escoge <b>Free</b> y cambia los nameservers en tu registrador como te diga Cloudflare.</li>"
             "<li>Abre <b>Workers &amp; Pages → cajitard-ecf → Settings → Domains &amp; Routes → + Add → Custom domain</b> ①② y escribe <b>ecf.tunegocio.com</b> ③.</li>"
@@ -172,10 +186,10 @@ def section():
             mock("dash.cloudflare.com · Workers & Pages · cajitard-ecf", '<p class="mnote">Workers &amp; Pages › <b>cajitard-ecf</b> › Settings</p>'
                  + '<div class="mlist"><div class="hl"><span><b>Domains &amp; Routes</b></span><span style="display:flex;gap:8px;align-items:center"><span class="mb w">+ Add</span>' + tap(1) + '</span></div></div>'
                  + button("Custom domain", 2, "w") + field("Domain", "ecf.tunegocio.com", 3) + button("Add domain", None, "b")) + shots("07b-dominio-propio"))
-    h += st("5.17", "Tu buzón se cuida solo, y te avisa", "Si el buzón deja de contestar, en la pantalla de ventas sale <b>Tu buzón de facturas no responde</b> y el cuadro de Opciones dice <b>No responde</b>.",
+    h += st("5.19", "Tu buzón se cuida solo, y te avisa", "Si el buzón deja de contestar, en la pantalla de ventas sale <b>Tu buzón de facturas no responde</b> y el cuadro de Opciones dice <b>No responde</b>.",
             "Toca <b>Revisar</b>. CajitaRD revisa el buzón cada 10 minutos y cada vez que abres la app. Desde el paso 7 puedes tocar <b>Revisar ahora</b>.",
             shots("ventas-alerta-buzon") + shots("07c-buzon-no-responde"))
-    h += st("5.18", "Tus facturas recibidas", "En <b>Opciones → Facturas recibidas</b>: las facturas que te mandaron tus suplidores, con el total del mes.",
+    h += st("5.20", "Tus facturas recibidas", "En <b>Opciones → Facturas recibidas</b>: las facturas que te mandaron tus suplidores, con el total del mes.",
             "No tienes que hacer nada: el buzón le contesta a la DGII por ti. Toca <b>Buscar nuevas</b> para bajarlas ahora; CajitaRD también las baja solo. Toca una para ver el detalle o <b>Compartir el XML</b> con tu contador. "
             "Se guardan en tu tableta por 10 años y CajitaRD las borra del buzón de Cloudflare cuando ya las tiene.",
             shots("recibidas-lista") + shots("recibidas-detalle"))

@@ -76,6 +76,12 @@ class CloudflareShotsTest {
     @Test fun c07b_dominio_propio() = cf("07b-dominio-propio", 6, ::green) {
         rule.onNodeWithText("¿La DGII no aceptó tu dirección workers.dev?").performScrollTo().performClick(); idle()
         rule.onNodeWithText("Si la DGII no acepta tu dirección workers.dev, puedes usar tu propio dominio").performScrollTo() }
+    @Test fun c07d_donde_pegar() = cf("07d-donde-pegar", 6, ::green) {
+        rule.onNodeWithText("Prueba del mismo portal", substring = true).performScrollTo(); idle()
+        rule.onNodeWithText("A. Si te estás certificando: Portal de Certificación (postulación)").assertExists() }
+    @Test fun c07e_oficina_virtual() = cf("07e-oficina-virtual", 6, ::green) {
+        rule.onNodeWithText("Guarda los cambios.", substring = true).performScrollTo(); idle()
+        rule.onNodeWithText("Abre el menú Facturación Electrónica y toca Mantenimiento Directorio FE.").assertExists() }
     @Test fun c07c_caido() { fake.online = false; cf("07c-buzon-no-responde", 6, { green(it); it.settings.set("cf.health_fail", "3") }) {
         rule.onAllNodesWithText("Tu buzón de Cloudflare no responde", substring = true).onFirst().assertExists() } }
 
