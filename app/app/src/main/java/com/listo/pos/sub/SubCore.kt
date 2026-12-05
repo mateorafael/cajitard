@@ -10,6 +10,10 @@ data class SubView(
     val enforce: Boolean, val paymentsAvailable: Boolean, val canManage: Boolean,
     val graceDays: Int, val offlineDays: Int,
     val monthlyCents: Long, val annualCents: Long, val currency: String,
+    /** "RNC para crédito fiscal" saved at the relay (null = factura de consumo). */
+    val buyerRnc: String? = null,
+    /** The relay issues an e-CF (Factura e-CF) for each charge. */
+    val ecfAvailable: Boolean = false,
 ) {
     companion object {
         @Suppress("UNCHECKED_CAST")
@@ -21,7 +25,7 @@ data class SubView(
                 (m["period_end"] as? Number)?.toLong(), (m["grace_ends"] as? Number)?.toLong(), m["cancel_at_period_end"] == true, m["interval"] as? String,
                 m["enforce"] == true, m["payments_available"] == true, m["can_manage"] == true,
                 (m["grace_days"] as? Number)?.toInt() ?: 5, (m["offline_days"] as? Number)?.toInt() ?: 7,
-                cents("monthly"), cents("annual"), (prices["currency"] as? String) ?: "dop")
+                cents("monthly"), cents("annual"), (prices["currency"] as? String) ?: "dop", m["buyer_rnc"] as? String, m["ecf_available"] == true)
         }.getOrNull()
     }
 }

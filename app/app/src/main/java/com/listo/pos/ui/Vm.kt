@@ -117,6 +117,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         "sin_certificado" -> "sub_err_cert"; "certificado_distinto" -> "sub_err_cert_other"; "pagos_no_disponibles" -> "sub_soon"
         "codigo_invalido" -> "sub_err_code"; "demasiados_intentos" -> "sub_err_many"; "gratis" -> "sub_err_gratis"; "ya_activa" -> "sub_err_active"
         "sin_suscripcion" -> "sub_err_nomanage"; "rnc" -> "sub_err_rnc"; "no_encontrada" -> "sub_inv_err_missing"
+        "rnc_invalido" -> "sub_cf_bad"; "sin_ecf", "no_disponible" -> "sub_ecf_none"
         null -> if (e is java.io.IOException) "sub_err_offline" else "sub_err_generic"
         else -> if ((e as com.listo.pos.sub.SubError).http == 0) "sub_err_offline" else "sub_err_generic"
     }
@@ -172,6 +173,18 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             val (fname, bytes) = subClient(gr).invoicePdf(rnc, name, id)
             val f = withContext(Dispatchers.IO) { java.io.File(ctx.cacheDir, "export").apply { mkdirs() }.resolve(fname).also { it.writeBytes(bytes) } }
             subShareFile(ctx, f) } }
+    /** Hands the e-CF PDF to the printer (Android print dialog). Tests replace it. */
+    var subPrintFile: (android.content.Context, java.io.File) -> Unit = { ctx, f -> printPdf(ctx, f, t("sub_ecf_title")) }
+    /** Factura e-CF of one charge: share sheet ([print] = false) or print dialog. */
+    fun subOpenEcf(ctx: android.content.Context, id: String, print: Boolean) { if (subInvoices.none { it.id == id && it.ecf != null }) return
+        subRun { gr, rnc, name ->
+            val (fname, bytes) = subClient(gr).ecfPdf(rnc, name, id)
+            val f = withContext(Dispatchers.IO) { java.io.File(ctx.cacheDir, "export").apply { mkdirs() }.resolve(fname).also { it.writeBytes(bytes) } }
+            if (print) subPrintFile(ctx, f) else subShareFile(ctx, f) } }
+    /** "RNC para crédito fiscal": empty = factura de consumo (E32). A 9-digit RNC must pass the DGII check digit (the relay checks it too). */
+    fun subSaveBuyerRnc(raw: String) { val d = raw.filter(Char::isDigit)
+        if (d.isNotEmpty() && !(d.length == 11 || (d.length == 9 && com.listo.pos.core.Rnc.rncDigitOk(d)))) { subMsg = "sub_cf_bad"; return }
+        subRun { gr, rnc, name -> subClient(gr).saveBuyerRnc(rnc, name, d); subMsg = if (d.isEmpty()) "sub_cf_cleared" else "sub_cf_saved"; checkSub(force = true) } }
     fun subSaveManual(rnc: String, name: String) { val r = rnc.filter { it.isDigit() }; viewModelScope.launch { val gr = g ?: return@launch
         withContext(dbx) { SubStore(gr.settings).saveManual(r, name.trim()) }; subMsg = null; checkSub(force = true) } }
     /** [then] runs once the HandyPay page was opened (the wizard uses it to go back to Suscripción, which refreshes on return). */
